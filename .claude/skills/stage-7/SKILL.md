@@ -11,6 +11,7 @@ disable-model-invocation: true
 - 카카오 개발자 앱(네이티브 앱 키, 안드로이드 키 해시)과 구글 클라우드 OAuth 클라이언트 ID(안드로이드, iOS, 웹)가 준비됐는지
 - 키 값은 `.env`와 앱 설정 파일에만 넣는다. 대화, 문서, 커밋에 키 값을 쓰지 않는다
 - Expo Go에서는 카카오 네이티브 로그인이 안 되므로 개발 빌드(`npx expo run:android`)가 필요하다. 진행 전에 민수와 방식을 정한다
+- 앱을 여는 전용 주소(`scheme`)와 앱 ID(안드로이드 패키지 이름, iOS 번들 ID)를 정한다 (`app/app.json`). 카카오와 구글 개발자 등록에 필요하다 (`changes/stage-1.md`)
 
 ## 먼저 읽을 것
 

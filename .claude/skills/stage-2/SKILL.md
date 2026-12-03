@@ -14,6 +14,17 @@ disable-model-invocation: true
 - `docs/db-design.md`의 users, refresh_tokens
 - `docs/prd.md` F2~F6, 2장 계정 상태
 
+## 1단계에서 미룬 것 (이 단계에서 함께 처리)
+
+자세한 내용은 `changes/stage-1.md` 3번
+
+- `token_hash`의 CHAR(64)를 엔티티와 맞춘다 (`V1__init.sql`). 2-2나 2-3에서
+- 앱: 모르는 에러 코드가 와도 서버가 준 문구를 보여 준다 (`app/src/api/client.ts`). 2-7에서
+- 앱: 에뮬레이터용 기본 서버 주소(`10.0.2.2`)는 개발 중(`__DEV__`)에만 쓴다 (`client.ts`). 2-7에서
+- 앱: 화면에서 글자 굵기를 바꿔도 글꼴이 맞게 나오게 한다 (`app/src/components/AppText.tsx`). 2-7에서
+- 실제 토큰으로 401, 403 응답을 확인하고, 휴대폰에서 10초 대기 제한을 확인한다 (`SecurityErrorResponder.java`, `client.ts`)
+- 아이폰 Expo Go 확인 전에 민수에게 `app/.env`의 `EXPO_PUBLIC_API_URL`에 맥 IP를 넣는 방법을 알려 준다
+
 ## 기능 (순서대로, 기능 하나 끝날 때마다 테스트, 검수, 보고 뒤 멈추고 민수가 확인하면 커밋한다)
 
 ### 2-1. 토큰과 권한 검사

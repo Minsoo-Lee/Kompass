@@ -12,6 +12,13 @@ disable-model-invocation: true
 - 운영 서버와 DB를 어디에 둘지 (아직 정하지 않았으면 여기서 멈추고 묻는다)
 - 키와 비밀번호 값은 대화, 문서, 커밋에 쓰지 않는다
 
+## 이전 단계에서 미룬 것 (이 단계에서 함께 처리)
+
+- 운영 서버는 `prod` 프로필 하나로만 실행되게 한다 (`application-prod.yaml`)
+- 앱에 `expo-system-ui`를 넣는다 (`app/package.json`)
+- 실제 갤럭시(빌릴 수 있으면)에서 확인하고, 글꼴을 못 불러왔을 때 휴대폰 글꼴로 나오는지 확인한다 (`app/src/theme/FontProvider.tsx`)
+- `npm audit` 경고가 남아 있으면 정리한다 (`changes/stage-1.md`)
+
 ## 먼저 읽을 것
 
 - `docs/api-spec.md` 2장(apple, 탈퇴), 4장(거절)

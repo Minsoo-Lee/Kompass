@@ -34,16 +34,17 @@ flowchart LR
 
 ## 2. 버전
 
-2026.11.26에 확인한 최신 안정 버전 기준이다.
+2026.11.26에 확인한 최신 안정 버전 기준이다. 1단계에서 실제로 넣은 버전을 함께 적는다 (2026.12.3).
 
 | 항목 | 버전 | 이유 |
 | --- | --- | --- |
 | Java | 25 (LTS) | 지금의 장기 지원 버전. Spring Boot 4가 지원한다 |
-| Spring Boot | 4.2.x | 2026.11.19 출시. 무료 지원이 2027년 12월까지라 4.1(2027년 7월까지)보다 길다 |
-| 빌드 도구 | Gradle (Kotlin DSL) | Spring Initializr 기본값 |
+| Spring Boot | 4.2.x (실제 4.2.0) | 2026.11.19 출시. 무료 지원이 2027년 12월까지라 4.1(2027년 7월까지)보다 길다 |
+| 빌드 도구 | Gradle (Kotlin DSL), 실제 9.9.3 | Spring Initializr 기본값 |
 | PostgreSQL | 18 | 19가 2026.11.19에 나왔지만 막 나와서, 검증된 18을 쓴다 |
-| Expo SDK | 58 | 2026.10.15 출시. React Native 0.88, iOS 27 지원 |
-| 앱 언어 | TypeScript | |
+| Expo SDK | 58 (실제 58.1.1, React Native 0.88.1, React 19.3.0) | 2026.10.15 출시. React Native 0.88, iOS 27 지원 |
+| 앱 언어 | TypeScript (실제 6.0.3) | |
+| springdoc-openapi | 3.2.1 | Spring Boot 4.2와 맞는 버전 |
 
 - 라이브러리의 정확한 버전은 개발 1단계에서 이 버전들과 맞는 것으로 고른다
 
@@ -76,7 +77,7 @@ kompass/
 | 입력 검증 | Bean Validation (글자 수, 범위) |
 | 바깥 API 호출 | RestClient (카카오 사용자 정보, Expo 푸시, Apple 토큰) |
 | 예약 작업 | `@Scheduled` (N1, N2 알림, 만료 토큰 정리) |
-| API 문서 | springdoc-openapi (Swagger 화면). `docs/api-spec.md`와 비교할 때 쓴다 |
+| API 문서 | springdoc-openapi (Swagger 화면). `docs/api-spec.md`와 비교할 때 쓴다. 로컬에서만 열고 운영(prod)에서는 닫는다 (2026.12.3) |
 | 테스트 | JUnit 5, Spring Boot Test, Testcontainers(PostgreSQL). 테스트도 실제 PostgreSQL로 돌린다 |
 
 ### 패키지 구조
@@ -166,6 +167,10 @@ sequenceDiagram
 - 시간대: 서버(JVM)와 DB 모두 Asia/Seoul. 시각은 TIMESTAMPTZ
 - 비밀 값(JWT 서명 키, DB 비밀번호, 카카오와 구글 설정, Apple 키, Apple 토큰 암호화 키)은 환경 변수로만 넣는다. 코드, 문서, 저장소에 적지 않는다
 - 에뮬레이터에서 맥의 로컬 서버는 `http://10.0.2.2:8080`으로 접근한다. 아이폰 Expo Go는 같은 와이파이의 맥 IP로 접근한다
+- 앱의 서버 주소는 `app/.env`의 `EXPO_PUBLIC_API_URL`로 정한다. 개발 중에 비우면 에뮬레이터 주소를 쓴다. 출시용 앱은 주소가 없으면 실패한다. 이 값은 앱에 그대로 들어가므로 비밀 값을 넣지 않는다 (2026.12.3)
+- 로컬 서버는 저장소 맨 위의 `.env`를 직접 읽는다 (`application-local.yaml`). 운영과 테스트는 `.env`를 읽지 않는다 (2026.12.3)
+- 운영 서버의 DB 환경 변수: `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`. 하나라도 없거나 비면 서버가 켜지지 않는다 (2026.12.3)
+- 로컬 DB는 `docker-compose.yml`의 `kompass-db` 컨테이너이고, 이 맥에서만 접속할 수 있다. DB 이름, 사용자, 비밀번호는 처음 켤 때만 적용된다 (2026.12.3)
 - 운영 배포 방법(리버스 프록시 종류, 인증서, 백업)은 배포 단계에서 정한다
 
 ## 8. 테스트 환경
@@ -173,5 +178,5 @@ sequenceDiagram
 | 무엇 | 어디서 |
 | --- | --- |
 | 기능 전부, 카카오와 구글 로그인, 알림 | 맥의 안드로이드 에뮬레이터 (Google Play 포함) |
-| 기능 전부, 아이폰 화면 모양, Apple 로그인 기본 흐름 | 실제 아이폰의 Expo Go (iPhone 미러링으로 맥에서 확인) |
+| 기능 전부, 아이폰 화면 모양, Apple 로그인 기본 흐름 | 실제 아이폰의 Expo Go. 아이폰 카메라로 QR 코드를 찍어야 해서 아이폰에서 직접 본다. 맥과 아이폰이 같은 Expo 계정으로 로그인해야 한다 (2026.12.3 바뀜, 원래 iPhone 미러링) |
 | 아이폰의 카카오와 구글 로그인, 우리 앱의 Apple 로그인, 아이폰 알림 | 배포 준비 때 TestFlight 내부 테스트 |

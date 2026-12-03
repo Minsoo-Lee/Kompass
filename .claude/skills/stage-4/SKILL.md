@@ -12,6 +12,11 @@ disable-model-invocation: true
 - `docs/db-design.md`의 daily_records, task_scores
 - `docs/prd.md` F13~F16, F20, F21
 
+## 이전 단계에서 미룬 것 (이 단계에서 함께 처리)
+
+- 같은 날짜의 기록을 같은 내용으로 다시 저장해도 `updatedAt`이 바뀌게 한다 (`TimeBaseEntity.java`)
+- 비어 있는 하루 한마디를 어떻게 저장할지(빈 문자열 또는 NULL)를 `docs/api-spec.md` 7장과 `docs/db-design.md`에서 확인하고, 다르면 민수에게 묻는다 (`changes/stage-1.md`)
+
 ## 기능 (순서대로, 기능 하나 끝날 때마다 테스트, 검수, 보고 뒤 멈추고 민수가 확인하면 커밋한다)
 
 ### 4-1. 기록 저장

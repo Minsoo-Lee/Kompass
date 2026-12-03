@@ -12,6 +12,10 @@ disable-model-invocation: true
 - `docs/db-design.md`의 plans, plan_tasks, plan_rejections와 "계획 단계는 어떻게 아나"
 - `docs/prd.md` F7~F12, 2장 계획의 진행 단계, 4장 기간 계산
 
+## 이전 단계에서 미룬 것 (이 단계에서 함께 처리)
+
+- 할 일 목록 안의 칸에서 검증 오류가 나면 `fieldErrors[].field`를 어떻게 적을지 정한다 (예: `tasks[0].title`). 정하기 전에 민수에게 묻는다 (`changes/stage-1.md`)
+
 ## 기능 (순서대로, 기능 하나 끝날 때마다 테스트, 검수, 보고 뒤 멈추고 민수가 확인하면 커밋한다)
 
 ### 3-1. 계획 작성과 계획 단계 계산
