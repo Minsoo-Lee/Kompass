@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.kompass.support.IntegrationTest;
 
+/** 로그인 없이 열린 주소와 막힌 주소를 시험한다. */
 @IntegrationTest
 class SecurityConfigTest {
 

@@ -10,7 +10,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 
-/** 애플리케이션 전체를 PostgreSQL 18과 함께 띄우는 테스트. test 프로필이라 .env를 읽지 않는다. */
+/** 서버 전체를 PostgreSQL 18과 함께 띄우는 테스트에 붙이는 표시. */
+// test 프로필이라 .env를 읽지 않는다
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest

@@ -6,6 +6,7 @@ import java.time.ZoneId;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/** 한국 시간으로 맞춘 시계(Clock)를 하나 만든다. */
 @Configuration(proxyBeanMethods = false)
 public class ClockConfig {
 

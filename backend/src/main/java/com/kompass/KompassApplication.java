@@ -8,6 +8,7 @@ import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoCon
 
 import com.kompass.global.config.ClockConfig;
 
+/** 서버를 시작하는 클래스. */
 // 로그인은 JWT로만 하므로 자동으로 만들어지는 기본 사용자와 비밀번호를 끈다
 @SpringBootApplication(exclude = UserDetailsServiceAutoConfiguration.class)
 public class KompassApplication {

@@ -5,6 +5,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.context.annotation.Bean;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+/** 테스트용 PostgreSQL 18을 띄운다. */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
 

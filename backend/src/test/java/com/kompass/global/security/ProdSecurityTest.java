@@ -3,6 +3,7 @@ package com.kompass.global.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -14,12 +15,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.kompass.support.TestcontainersConfiguration;
 
-/** 값은 시작 확인을 통과하려는 임시 값이다. 실제 접속은 Testcontainers로 한다. */
+/** 운영 설정에서 열린 주소와 막힌 주소를 시험한다. */
+// 값은 시작 확인을 통과하려는 임시 값이다. 실제 접속은 Testcontainers로 한다
 @SpringBootTest(properties = {
 		"POSTGRES_HOST=unused", "POSTGRES_PORT=1", "POSTGRES_DB=unused",
 		"POSTGRES_USER=unused", "POSTGRES_PASSWORD=unused"
@@ -52,7 +55,14 @@ class ProdSecurityTest {
 	@ParameterizedTest
 	@ValueSource(strings = { "/swagger-ui.html", "/swagger-ui/index.html", "/v3/api-docs", "/v3/api-docs.yaml", "/v3/api-docs/swagger-config" })
 	void Swagger_주소는_401이다(String path) throws Exception {
-		mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
+		mockMvc.perform(get(path))
+				.andExpect(status().isUnauthorized())
+				.andExpect(content().contentType(MediaType.APPLICATION_JSON))
+				.andExpect(jsonPath("$.length()").value(3))
+				.andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
+				.andExpect(jsonPath("$.message").value("로그인이 필요해요"))
+				.andExpect(jsonPath("$.fieldErrors").isArray())
+				.andExpect(jsonPath("$.fieldErrors").isEmpty());
 	}
 
 	@ParameterizedTest

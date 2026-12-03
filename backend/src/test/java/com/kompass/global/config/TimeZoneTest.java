@@ -27,6 +27,7 @@ import org.springframework.context.ApplicationContext;
 import com.kompass.KompassApplication;
 import com.kompass.support.IntegrationTest;
 
+/** 서버와 DB 연결이 한국 시간을 쓰는지 시험한다. */
 @IntegrationTest
 class TimeZoneTest {
 

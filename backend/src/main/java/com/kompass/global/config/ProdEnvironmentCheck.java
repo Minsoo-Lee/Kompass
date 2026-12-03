@@ -10,10 +10,8 @@ import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
-/**
- * 운영에 필요한 환경 변수가 빠졌거나 비어 있으면 시작을 멈춘다.
- * 설정 파일의 ${이름}은 값이 없으면 오류 없이 글자 그대로 쓰이기 때문에 따로 확인한다.
- */
+/** 운영에 필요한 환경 변수가 빠졌거나 비어 있으면 시작을 멈춘다. */
+// 설정 파일의 ${이름}은 값이 없으면 오류 없이 글자 그대로 쓰이기 때문에 따로 확인한다
 @Component
 @Profile("prod")
 class ProdEnvironmentCheck implements BeanFactoryPostProcessor, EnvironmentAware {

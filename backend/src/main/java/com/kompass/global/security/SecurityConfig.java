@@ -6,13 +6,14 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 
+import tools.jackson.databind.json.JsonMapper;
+
+/** 어떤 주소를 누가 부를 수 있는지 정한다. */
 @Configuration(proxyBeanMethods = false)
 public class SecurityConfig {
 
@@ -27,8 +28,10 @@ public class SecurityConfig {
 	};
 
 	@Bean
-	SecurityFilterChain securityFilterChain(HttpSecurity http, Environment environment) throws Exception {
+	SecurityFilterChain securityFilterChain(HttpSecurity http, Environment environment, JsonMapper jsonMapper)
+			throws Exception {
 		boolean prod = environment.acceptsProfiles(Profiles.of("prod"));
+		SecurityErrorResponder errorResponder = new SecurityErrorResponder(jsonMapper);
 		return http
 				.csrf(AbstractHttpConfigurer::disable)
 				.formLogin(AbstractHttpConfigurer::disable)
@@ -46,7 +49,8 @@ public class SecurityConfig {
 					auth.anyRequest().authenticated();
 				})
 				.exceptionHandling(handling -> handling
-						.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+						.authenticationEntryPoint(errorResponder)
+						.accessDeniedHandler(errorResponder))
 				.build();
 	}
 

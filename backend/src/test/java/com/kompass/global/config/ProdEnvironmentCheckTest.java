@@ -12,7 +12,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.mock.env.MockEnvironment;
 
-/** 컴포넌트 스캔으로 띄워서 @Component와 @Profile까지 시험한다. MockEnvironment라 실제 환경 변수는 보지 않는다. */
+/** 운영 환경 변수가 빠지면 시작을 멈추는지 시험한다. */
+// 컴포넌트 스캔으로 띄워서 @Component와 @Profile까지 시험한다. MockEnvironment라 실제 환경 변수는 보지 않는다
 class ProdEnvironmentCheckTest {
 
 	static final List<String> NAMES = List.of(

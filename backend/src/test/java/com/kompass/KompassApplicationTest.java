@@ -10,6 +10,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 
 import com.kompass.support.IntegrationTest;
 
+/** 서버가 PostgreSQL 18과 함께 뜨는지 시험한다. */
 @IntegrationTest
 class KompassApplicationTest {
 
