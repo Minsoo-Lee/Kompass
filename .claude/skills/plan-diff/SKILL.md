@@ -17,6 +17,7 @@ disable-model-invocation: true
 - `docs/` 문서 (prd, db-design, api-spec, architecture)
 - `CLAUDE.md`, `.claude/rules/`
 - `.claude/skills/stage-$ARGUMENTS/SKILL.md`
+- `changes/stage-$ARGUMENTS-notes.md` (있으면): 기능마다 적어 둔 정한 것과 미룬 것
 - 이 단계에서 만든 커밋들: `git log`의 커밋을 단계 프롬프트의 기능 목록과 맞춰 고른다. 커밋 제목에는 단계 번호가 없다. 어느 단계인지 분명하지 않은 커밋은 민수에게 묻는다
 
 ## 세 가지로 나눠서 알려 준다

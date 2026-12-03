@@ -24,7 +24,7 @@ CLAUDE.md
 .claude/rules/      backend.md, app.md (해당 폴더 작업 때 자동으로 읽힘)
 .claude/agents/     서브에이전트
 docs/               설계 문서
-changes/            단계마다 처음 계획과 달라진 것
+changes/            단계마다 처음 계획과 달라진 것, 기능 메모
 docker-compose.yml  로컬 PostgreSQL 18
 backend/            Spring Boot 4.2, Java 25, Gradle (Kotlin DSL)
 app/                Expo SDK 58, TypeScript
@@ -52,11 +52,16 @@ app/                Expo SDK 58, TypeScript
   2. 테스트 실행 결과 (`./gradlew test`, `npx tsc --noEmit`)
   3. 검수 결과 (qa-engineer가 찾은 것과 고친 것)
   4. 민수가 직접 확인할 방법: 실행할 명령어와 기대하는 결과
+- 보고, 메모, 커밋처럼 순서 하나가 끝날 때마다 답의 맨 끝에 "다음 차례"를 적는다: 지금 어디까지 했는지, 민수가 다음에 할 일 하나, 그대로 입력할 명령이나 말
+- 기능 하나의 순서: 검수 통과와 보고 → 민수가 직접 확인 → `/feature-note 2-1` → 민수가 메모를 보고 "확인했다" → 기능과 메모를 함께 커밋 → `/clear` → `/stage-2 2-1까지 커밋했어. 2-2부터 이어서 해줘` (번호는 실제 번호로 바꿔 알려 준다). 마지막 기능이면 커밋한 뒤 `/clear` 대신 아래 마무리 순서로 간다
+- 메모는 `changes/stage-N-notes.md`에 쌓인다
+- 단계를 시작하거나 이어서 할 때 `changes/stage-N-notes.md`가 있으면 먼저 읽는다. 기능마다 대화를 비우므로 앞 기능의 결정은 여기에 있다
 - 그 기능이 단계의 마지막 기능이면 "N단계 완료"라고 함께 알리고, 단계 전체에서 만든 것을 짧게 정리한다
-- 단계의 마지막 기능을 커밋한 뒤에는 이 순서로 마무리한다. 차례가 되면 민수에게 입력할 명령을 알려 준다
+- 단계의 마지막 기능을 커밋한 뒤에는 이 순서로 마무리한다. 순서마다 "다음 차례"를 알려 준다
   1. 민수가 `/code-review`를 실행한다. 고칠 것이 나오면 지금 고칠지 미룰지 민수에게 묻는다. 지금 고치면 검수와 커밋까지 마치고 다음으로 간다
   2. 민수가 `/plan-diff N`을 실행한다. 결과는 `changes/stage-N.md`에 저장된다
   3. 민수가 확인하면 그 파일과 바뀐 `plan-diff` 스킬을 함께 커밋하고 push한다
+  4. 민수가 `/clear`를 입력하고 다음 단계(`/stage-N`)를 시작한다
 - 테스트가 실패한 채로 "끝났다"고 하지 않는다
 - 라이브러리를 새로 넣을 때는 이유를 한 줄로 말한다. 버전은 `docs/architecture.md`의 버전과 맞는 것을 쓴다
 - 민수는 React와 TypeScript를 모른다. 앱 쪽 설명은 쉬운 말로 한다
