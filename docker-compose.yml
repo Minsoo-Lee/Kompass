@@ -1,0 +1,26 @@
+# 로컬 개발용 PostgreSQL. 값은 .env에서 읽는다 (.env.example 참고)
+name: kompass
+
+services:
+  db:
+    image: postgres:18
+    container_name: kompass-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?.env에 POSTGRES_DB를 적어 주세요}
+      POSTGRES_USER: ${POSTGRES_USER:?.env에 POSTGRES_USER를 적어 주세요}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env에 POSTGRES_PASSWORD를 적어 주세요}
+      TZ: Asia/Seoul
+    command: ["postgres", "-c", "timezone=Asia/Seoul", "-c", "log_timezone=Asia/Seoul"]
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # PostgreSQL 18 이미지는 /data가 아니라 이 폴더에 연결한다
+      - kompass-db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  kompass-db-data:
