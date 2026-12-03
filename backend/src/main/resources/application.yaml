@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: kompass
+  datasource:
+    # 주소(url)는 프로필별 파일에 둔다
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
+    hikari:
+      # DB 연결의 시간대
+      connection-init-sql: SET TIME ZONE 'Asia/Seoul'
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

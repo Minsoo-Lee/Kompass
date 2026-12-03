@@ -1,0 +1,70 @@
+package com.kompass.global.security;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.core.env.Environment;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+import com.kompass.support.TestcontainersConfiguration;
+
+/** 값은 시작 확인을 통과하려는 임시 값이다. 실제 접속은 Testcontainers로 한다. */
+@SpringBootTest(properties = {
+		"POSTGRES_HOST=unused", "POSTGRES_PORT=1", "POSTGRES_DB=unused",
+		"POSTGRES_USER=unused", "POSTGRES_PASSWORD=unused"
+})
+@AutoConfigureMockMvc
+@ActiveProfiles("prod")
+@Import(TestcontainersConfiguration.class)
+class ProdSecurityTest {
+
+	@Autowired
+	private MockMvc mockMvc;
+
+	@Autowired
+	private Environment environment;
+
+	@Test
+	void health는_열려_있다() throws Exception {
+		mockMvc.perform(get("/actuator/health"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("UP"));
+	}
+
+	// api-docs만 꺼도 화면까지 꺼지므로, 두 설정을 각각 확인한다
+	@ParameterizedTest
+	@ValueSource(strings = { "springdoc.api-docs.enabled", "springdoc.swagger-ui.enabled" })
+	void springdoc_설정이_꺼져_있다(String property) {
+		assertThat(environment.getProperty(property)).isEqualTo("false");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "/swagger-ui.html", "/swagger-ui/index.html", "/v3/api-docs", "/v3/api-docs.yaml", "/v3/api-docs/swagger-config" })
+	void Swagger_주소는_401이다(String path) throws Exception {
+		mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "/swagger-ui.html", "/swagger-ui/index.html" })
+	void Swagger_화면은_로그인해도_없다(String path) throws Exception {
+		mockMvc.perform(get(path).with(user("test"))).andExpect(status().isNotFound());
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "/v3/api-docs", "/v3/api-docs.yaml" })
+	void API_문서는_로그인해도_없다(String path) throws Exception {
+		mockMvc.perform(get(path).with(user("test"))).andExpect(status().isNotFound());
+	}
+
+}

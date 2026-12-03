@@ -1,0 +1,11 @@
+# 운영. 모든 값을 환경 변수로 받고 기본값을 두지 않는다
+spring:
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
+
+# 운영에서는 Swagger를 닫는다 (주소 차단은 SecurityConfig)
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
