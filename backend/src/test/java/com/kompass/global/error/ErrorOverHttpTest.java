@@ -14,9 +14,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.ContextConfiguration;
 
 import tools.jackson.databind.json.JsonMapper;
 
+import com.kompass.support.RandomJwtSecret;
 import com.kompass.support.TestcontainersConfiguration;
 
 /** 실제 서버를 띄워 에러 응답을 시험한다. */
@@ -24,6 +26,7 @@ import com.kompass.support.TestcontainersConfiguration;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
 @Import(TestcontainersConfiguration.class)
+@ContextConfiguration(initializers = RandomJwtSecret.class)
 class ErrorOverHttpTest {
 
 	@LocalServerPort

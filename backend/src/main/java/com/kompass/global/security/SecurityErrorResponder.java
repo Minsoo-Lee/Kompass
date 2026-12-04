@@ -7,7 +7,9 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 
@@ -28,13 +30,20 @@ class SecurityErrorResponder implements AuthenticationEntryPoint, AccessDeniedHa
 	@Override
 	public void commence(HttpServletRequest request, HttpServletResponse response,
 			AuthenticationException exception) throws IOException {
-		write(response, ErrorCode.UNAUTHORIZED);
+		boolean expired = request.getAttribute(JwtAuthenticationFilter.ERROR_CODE) == ErrorCode.TOKEN_EXPIRED;
+		write(response, expired ? ErrorCode.TOKEN_EXPIRED : ErrorCode.UNAUTHORIZED);
 	}
 
 	@Override
 	public void handle(HttpServletRequest request, HttpServletResponse response,
 			AccessDeniedException exception) throws IOException {
-		write(response, ErrorCode.FORBIDDEN);
+		write(response, isUnapproved() ? ErrorCode.SIGNUP_NOT_APPROVED : ErrorCode.FORBIDDEN);
+	}
+
+	private boolean isUnapproved() {
+		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+		return authentication != null && authentication.getPrincipal() instanceof LoginUser user
+				&& user.isUnapproved();
 	}
 
 	private void write(HttpServletResponse response, ErrorCode code) throws IOException {

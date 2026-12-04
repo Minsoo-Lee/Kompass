@@ -17,7 +17,8 @@ import org.springframework.mock.env.MockEnvironment;
 class ProdEnvironmentCheckTest {
 
 	static final List<String> NAMES = List.of(
-			"POSTGRES_HOST", "POSTGRES_PORT", "POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD");
+			"POSTGRES_HOST", "POSTGRES_PORT", "POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD",
+			"JWT_SECRET");
 
 	@Test
 	void prod에서_모두_있으면_뜬다() {

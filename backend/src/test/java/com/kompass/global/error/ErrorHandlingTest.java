@@ -1,8 +1,8 @@
 package com.kompass.global.error;
 
+import static com.kompass.support.TestUsers.activeCoachee;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -185,7 +185,7 @@ class ErrorHandlingTest {
 	}
 
 	private <B extends AbstractMockHttpServletRequestBuilder<B>> B loggedIn(B request) {
-		return request.with(user("test"));
+		return request.with(activeCoachee());
 	}
 
 	private void expectFieldErrors(ResultActions result, String... fieldsAndReasons) throws Exception {

@@ -111,9 +111,9 @@ class EntityTest {
 		return transaction.execute(status -> entityManager.find(EntitySample.class, id));
 	}
 
-	/** 이 테스트에서만 시험용 엔티티를 읽게 한다. */
+	/** 이 테스트에서만 시험용 엔티티도 함께 읽게 한다. */
 	@TestConfiguration
-	@EntityScan("kompasstest")
+	@EntityScan({ "com.kompass", "kompasstest" })
 	static class Config {
 	}
 

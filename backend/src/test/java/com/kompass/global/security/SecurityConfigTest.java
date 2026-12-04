@@ -51,7 +51,7 @@ class SecurityConfigTest {
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = { "/api/auth/refresh", "/login", "/logout" })
+	@ValueSource(strings = { "/api/auth/logout", "/api/dev/login", "/login", "/logout" })
 	void POST도_401이다(String path) throws Exception {
 		mockMvc.perform(post(path)).andExpect(status().isUnauthorized());
 	}

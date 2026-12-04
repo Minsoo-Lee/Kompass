@@ -17,7 +17,8 @@ import org.springframework.util.StringUtils;
 class ProdEnvironmentCheck implements BeanFactoryPostProcessor, EnvironmentAware {
 
 	private static final List<String> REQUIRED = List.of(
-			"POSTGRES_HOST", "POSTGRES_PORT", "POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD");
+			"POSTGRES_HOST", "POSTGRES_PORT", "POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD",
+			"JWT_SECRET");
 
 	private Environment environment;
 

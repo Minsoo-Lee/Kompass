@@ -1,8 +1,9 @@
 package com.kompass.global.security;
 
+import static com.kompass.support.TestUsers.activeCoachee;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -17,8 +18,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.kompass.support.RandomJwtSecret;
 import com.kompass.support.TestcontainersConfiguration;
 
 /** 운영 설정에서 열린 주소와 막힌 주소를 시험한다. */
@@ -30,6 +33,7 @@ import com.kompass.support.TestcontainersConfiguration;
 @AutoConfigureMockMvc
 @ActiveProfiles("prod")
 @Import(TestcontainersConfiguration.class)
+@ContextConfiguration(initializers = RandomJwtSecret.class)
 class ProdSecurityTest {
 
 	@Autowired
@@ -65,16 +69,21 @@ class ProdSecurityTest {
 				.andExpect(jsonPath("$.fieldErrors").isEmpty());
 	}
 
+	@Test
+	void 테스트_로그인은_401이다() throws Exception {
+		mockMvc.perform(post("/api/dev/login")).andExpect(status().isUnauthorized());
+	}
+
 	@ParameterizedTest
 	@ValueSource(strings = { "/swagger-ui.html", "/swagger-ui/index.html" })
 	void Swagger_화면은_로그인해도_없다(String path) throws Exception {
-		mockMvc.perform(get(path).with(user("test"))).andExpect(status().isNotFound());
+		mockMvc.perform(get(path).with(activeCoachee())).andExpect(status().isNotFound());
 	}
 
 	@ParameterizedTest
 	@ValueSource(strings = { "/v3/api-docs", "/v3/api-docs.yaml" })
 	void API_문서는_로그인해도_없다(String path) throws Exception {
-		mockMvc.perform(get(path).with(user("test"))).andExpect(status().isNotFound());
+		mockMvc.perform(get(path).with(activeCoachee())).andExpect(status().isNotFound());
 	}
 
 }
