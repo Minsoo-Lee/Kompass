@@ -18,6 +18,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
 	Optional<User> findByProviderAndProviderUserIdAndDeletedAtIsNull(SocialProvider provider, String providerUserId);
 
+	/** 이 트랜잭션이 끝날 때까지 사용자 행이 지워지지 않게 잡는다. 이미 지운 사용자면 비어 있다. */
+	// KEY SHARE는 행 삭제만 막는다. 실명 입력이나 가입 승인은 기다리게 하지 않는다
+	@Query(nativeQuery = true, value = """
+			SELECT id FROM users WHERE id = :id AND deleted_at IS NULL FOR KEY SHARE""")
+	Optional<Long> lockAgainstDelete(@Param("id") Long id);
+
 	/** 같은 소셜 계정이 이미 있으면 넣지 않는다. 동시에 넣어도 오류가 나지 않는다. */
 	// 값이 NULL이면 DB가 타입을 알 수 없어 CAST를 붙인다
 	@Modifying

@@ -63,3 +63,36 @@
 - **8단계:** Apple은 처음 가입인지 알아야 하는데 `findOrCreate`는 새로 만들었는지 알려 주지 않는다. (`UserRegistrationService.java`)
 - **users에 필수 컬럼을 더할 때:** 사용자를 넣는 두 SQL도 함께 고친다. (`R__dev_accounts.sql`, `UserRepository.java`)
 - **설정 파일을 새로 만들 때:** `application-xxx.yaml`을 검사 목록에 더한다. (`{test}/global/config/FlywayLocationsYamlTest.java`)
+
+## 2-3 (2026-12-04)
+
+경로 앞부분 `{main}`, `{test}`는 2-1과 같다.
+
+### 정한 것
+
+문서와 다르게 만든 것: 없음
+
+문서에 없어 새로 정한 것:
+
+- **빈 리프레시 토큰:** 칸이 없거나 null, 빈 값, 공백뿐이면 400 `VALIDATION_ERROR`다. 값은 있지만 DB에 없거나, 만료됐거나, 이미 쓴 토큰이면 401 `INVALID_REFRESH_TOKEN`이다(민수 결정). 12장이 두 가지로 읽혀 다른 API의 필수 칸과 맞췄다. 로그아웃의 refreshToken도 같다. (`{main}/auth/dto/RefreshRequest.java`, `LogoutRequest.java`)
+- **로그아웃 대상:** 로그인한 본인의 행만 지운다. 지울 행이 없거나 남의 것이어도 204다(민수 결정). 두 번 눌러도 성공하고, 남의 로그인이나 알림을 끊을 수 없다. (`{main}/auth/service/LogoutService.java`, `{main}/notification/service/DeviceTokenService.java`)
+- **동시 갱신:** 이전 행을 실제로 지운 요청 하나만 성공하고 나머지는 401이다. 조회한 뒤 지우면 둘 다 성공할 수 있기 때문이다. (`{main}/auth/service/TokenService.java`, `{main}/auth/repository/RefreshTokenRepository.java`)
+- **사용자 행 잠금:** 갱신과 로그아웃은 토큰보다 사용자 행을 먼저 잡는다(`FOR KEY SHARE`). 동시에 사용자를 지울 때 DB 교착을 막기 위해서다. 행 삭제만 기다리게 하고 실명 입력과 승인은 막지 않는다. (`{main}/user/repository/UserRepository.java`의 `lockAgainstDelete`)
+- **만료:** 만료 시각이 되는 순간부터 401이다. 2-1의 액세스 토큰과 같다. (`TokenService.java`)
+- **지운 사용자:** 소프트 삭제됐거나 갱신 도중 지워진 사용자의 토큰은 401이다. (`TokenService.java`)
+- **토큰 값:** 앞뒤 공백을 지우지 않는다. 숫자로 보내도 글자로 읽혀 401이다(민수 결정, 우리 앱은 글자만 보냄). (`RefreshRequest.java`)
+- **expoPushToken:** 명세에서 선택이라 검증하지 않는다. 빈 값이나 10만 자도 204다. NUL 글자가 있으면 DB 오류를 피해 기기 삭제만 건너뛴다. (`DeviceTokenService.java`)
+- **실패하면 되돌림:** 갱신에서 새 토큰 저장이 실패하면 이전 토큰도 남는다. 로그아웃에서 기기 삭제가 실패하면 리프레시 토큰도 남는다. (`{test}/auth/TokenRollbackTest.java`)
+- **로그:** 요청 record를 글자로 바꿔도 토큰이 나오지 않는다. 갱신 응답은 2-2의 `IssuedTokens`를 그대로 쓴다. (`RefreshRequest.java`, `LogoutRequest.java`, `{main}/auth/dto/IssuedTokens.java`)
+- **device_tokens 엔티티:** 로그아웃 삭제에 필요한 만큼만 만들었다. 생성자는 없다. (`{main}/notification/domain/DeviceToken.java`)
+
+2-1에서 미룬 업무 에러 중 `INVALID_REFRESH_TOKEN`은 사용자 종류 5가지 모두 실제로 401을 받는 것을 확인했다. (`{test}/global/security/PermissionTest.java`)
+
+### 미룬 것
+
+- **2-7, 2-8 (앱):** 갱신과 로그아웃이 겹쳐 갱신이 먼저 끝나면, 로그아웃은 이전 토큰을 보내 새 토큰이 서버에 남는다. 앱은 갱신이 끝난 뒤 새 토큰으로 로그아웃한다. 로그아웃이 `TOKEN_EXPIRED`로 갱신된 뒤 다시 보낼 때도 본문의 refreshToken을 새 것으로 바꾼다. 코드를 읽고 찾았고 재현하지 않았다.
+- **2-5, 2-6:** 2-2에서 미룬 "로그인 도중 사용자 삭제" 문제에 `lockAgainstDelete`를 쓸 수 있다. (`UserRepository.java`)
+- **2-6, 7단계:** 남은 업무 에러 `COACH_CANNOT_WITHDRAW`(2-6), `INVALID_SOCIAL_TOKEN`(7단계)은 API가 생기면 확인한다. (`PermissionTest.java`)
+- **6단계:** `PUT /api/devices`는 기기 행보다 `lockAgainstDelete`를 먼저 불러야 탈퇴와 교착이 나지 않는다(검수 추측). `DeviceToken` 생성자도 이때 더한다. (`DeviceToken.java`)
+- **시기를 정하지 않음:** 만료된 refresh_tokens 행을 지우는 매일 04:00 정리 작업(api-spec 11장)은 만들지 않았다. 만료되거나 지운 사용자의 행은 거절만 하고 남는다.
+- **확인하지 않음:** 수십 MB짜리 요청 본문.

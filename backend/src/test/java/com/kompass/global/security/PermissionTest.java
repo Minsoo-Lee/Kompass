@@ -13,6 +13,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.Arguments;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -164,6 +165,18 @@ class PermissionTest {
 		expectError(call("POST /api/dev/login", caller), expected, false);
 	}
 
+	// 본문이 없으면 400이라 위의 표로는 업무 에러까지 가지 않는다
+	@ParameterizedTest
+	@EnumSource(Caller.class)
+	void 갱신은_누가_불러도_정한_업무_에러로만_답한다(Caller caller) throws Exception {
+		String api = "POST /api/auth/refresh";
+		MockHttpServletRequestBuilder request = authorize(builder(api), caller)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"refreshToken\":\"nothing\"}");
+
+		expectError(mockMvc.perform(request), businessError(api, caller), false);
+	}
+
 	/** 보안 규칙은 통과했지만 서비스가 401이나 403으로 답할 수 있는 업무 에러. 없으면 null이다. */
 	private static ErrorCode businessError(String api, Caller caller) {
 		return switch (api) {
@@ -187,12 +200,15 @@ class PermissionTest {
 	}
 
 	private ResultActions call(String api, Caller caller) throws Exception {
-		MockHttpServletRequestBuilder request = builder(api);
+		return mockMvc.perform(authorize(builder(api), caller));
+	}
+
+	private MockHttpServletRequestBuilder authorize(MockHttpServletRequestBuilder request, Caller caller) {
 		if (caller != Caller.ANONYMOUS) {
 			String token = caller == Caller.COACH ? token("COACH", "ACTIVE") : token("COACHEE", caller.name());
 			request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
 		}
-		return mockMvc.perform(request);
+		return request;
 	}
 
 	private MockHttpServletRequestBuilder builder(String api) {

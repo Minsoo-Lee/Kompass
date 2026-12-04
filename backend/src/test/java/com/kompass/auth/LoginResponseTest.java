@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Test;
 
 import com.kompass.auth.dto.IssuedTokens;
 import com.kompass.auth.dto.LoginResponse;
+import com.kompass.auth.dto.LogoutRequest;
+import com.kompass.auth.dto.RefreshRequest;
 import com.kompass.user.domain.SocialProvider;
 import com.kompass.user.domain.UserRole;
 import com.kompass.user.domain.UserStatus;
@@ -22,6 +24,13 @@ class LoginResponseTest {
 				.doesNotContain("access-value", "refresh-value", "김민지").contains("7");
 		assertThat(new IssuedTokens("access-value", "refresh-value").toString())
 				.doesNotContain("access-value", "refresh-value");
+	}
+
+	@Test
+	void 요청을_글자로_바꿔도_토큰이_없다() {
+		assertThat(new RefreshRequest("refresh-value").toString()).doesNotContain("refresh-value");
+		assertThat(new LogoutRequest("refresh-value", "push-value").toString())
+				.doesNotContain("refresh-value", "push-value");
 	}
 
 }
