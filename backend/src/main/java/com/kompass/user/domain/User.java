@@ -61,4 +61,12 @@ public class User extends SoftDeleteEntity {
 		return status;
 	}
 
+	public String getRealName() {
+		return realName;
+	}
+
+	public SocialProvider getProvider() {
+		return provider;
+	}
+
 }
