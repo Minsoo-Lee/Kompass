@@ -13,4 +13,10 @@ public record UserResponse(Long id, UserRole role, UserStatus status, String rea
 				user.getProvider());
 	}
 
+	/** Spring은 자세한 로그에 응답을 적는다. 실명이 남지 않게 한다. */
+	@Override
+	public String toString() {
+		return "UserResponse[id=" + id + ", role=" + role + ", status=" + status + ", 실명 숨김]";
+	}
+
 }

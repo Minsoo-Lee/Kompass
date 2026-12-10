@@ -96,3 +96,29 @@
 - **6단계:** `PUT /api/devices`는 기기 행보다 `lockAgainstDelete`를 먼저 불러야 탈퇴와 교착이 나지 않는다(검수 추측). `DeviceToken` 생성자도 이때 더한다. (`DeviceToken.java`)
 - **시기를 정하지 않음:** 만료된 refresh_tokens 행을 지우는 매일 04:00 정리 작업(api-spec 11장)은 만들지 않았다. 만료되거나 지운 사용자의 행은 거절만 하고 남는다.
 - **확인하지 않음:** 수십 MB짜리 요청 본문.
+
+## 2-4 (2026-12-10)
+
+경로 앞부분 `{main}`, `{test}`는 2-1과 같다.
+
+### 정한 것
+
+문서와 다르게 만든 것: 없음
+
+문서에 없어 새로 정한 것:
+
+- **앞뒤 공백:** `strip`이 지우는 공백에 더해 NBSP(U+00A0, U+2007, U+202F) 같은 유니코드 공백도 앞뒤에서 지운다. 지운 뒤 빈 값이면 400 `VALIDATION_ERROR`다(민수 결정). NBSP 하나만 보내면 보이지 않는 실명이 저장됐기 때문이다. 가운데 공백은 그대로 둔다. (`{main}/user/dto/UpdateNameRequest.java`)
+- **공백 지우는 방식:** 정규식이 아니라 앞뒤에서 한 글자씩 보는 반복문이다. 정규식은 가운데 공백 10만 개에 31초가 걸렸다(제곱 시간). 지금은 0.02초이고 이를 확인하는 테스트가 있다. (`UpdateNameRequest.java`, `{test}/user/UserApiTest.java`)
+- **보이지 않는 글자:** 제어 글자, 폭 없는 글자, 한글 채움 글자, 줄/문단 구분은 400이고 사유는 "보이지 않는 글자는 쓸 수 없어요"다. (`UpdateNameRequest.java`)
+- **숫자로 보낸 실명:** `123`처럼 숫자로 보내도 글자로 저장한다. 2-3의 refreshToken과 같다. (`UpdateNameRequest.java`)
+- **동시 입력:** 상태가 NAME_REQUIRED일 때만 바꾸는 조건부 UPDATE라 한 요청만 성공하고 나머지는 409 `NAME_ALREADY_SET`이다. (`{main}/user/repository/UserRepository.java`의 `setNameIfRequired`, `{main}/user/service/UserService.java`)
+- **에러 순서:** 실명이 이미 있는 사용자가 잘못된 값을 보내면 409보다 400이 먼저다. 문서에 순서가 없어 그대로 뒀다. (`UpdateNameRequest.java`)
+- **지운 사용자:** 토큰 확인 뒤 지워진 사용자는 401 `UNAUTHORIZED`다. 2-3의 "지운 사용자의 토큰은 401"과 같다. (`UserService.java`)
+- **로그:** 요청과 응답을 글자로 바꿔도 실명이 나오지 않는다. (`UpdateNameRequest.java`, `{main}/user/dto/UserResponse.java`)
+
+### 미룬 것
+
+- **6단계:** 실명 입력 뒤 코치에게 가는 N4(새 가입 요청) 알림. 자리에 TODO만 있다. (`UserService.java`)
+- **시기를 정하지 않음 (민수 결정 대기):** 글자 수를 세는 단위. 지금은 Java의 UTF-16 단위라 이모지는 2자로 센다. DB VARCHAR(20)은 글자 단위라 DB에 들어갈 값도 400이 날 수 있다. 앱 키보드는 보통 완성형 한글을 보내서 실제 문제는 적을 것으로 본다. (`UpdateNameRequest.java`)
+- **시기를 정하지 않음 (민수 결정 대기):** 서버 전체의 요청 본문 크기 제한. 지금은 없어서 아주 큰 본문도 읽는다. 추천은 출시 준비 때 정하는 것이다.
+- **로컬 확인용:** 테스트 계정 SQL은 이미 있는 계정을 건드리지 않아, `newbie`에 실명을 넣은 뒤에는 서버를 다시 켜도 처음 상태로 돌아가지 않는다. 다시 확인하려면 DB에서 `dev-newbie` 행의 실명을 NULL로, 상태를 NAME_REQUIRED로 되돌린다. (`{main}/resources/db/local/R__dev_accounts.sql`)
