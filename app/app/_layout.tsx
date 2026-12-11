@@ -2,13 +2,28 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 import { colors } from '@/theme/colors';
+import { fonts } from '@/theme/fonts';
 import { FontProvider } from '@/theme/FontProvider';
+
+const withBackButton = {
+  headerShown: true,
+  title: '',
+  headerBackButtonDisplayMode: 'minimal',
+  headerShadowVisible: false,
+  headerStyle: { backgroundColor: colors.background },
+  headerTintColor: colors.navy,
+  headerTitleStyle: { fontFamily: fonts.bold, color: colors.navy },
+} as const;
 
 export default function RootLayout() {
   return (
     <FontProvider>
       <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+        {/* 뒤로 버튼이 보이게 제목 줄을 켠다. 제목은 화면 안의 큰 제목 하나만 둔다 */}
+        <Stack.Screen name="(coach)/signup-approval" options={withBackButton} />
+        <Stack.Screen name="settings" options={withBackButton} />
+      </Stack>
     </FontProvider>
   );
 }

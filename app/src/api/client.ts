@@ -51,6 +51,11 @@ export class ApiError extends Error {
 type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
+  /**
+   * 보낼 때마다 본문을 새로 만든다. 진행 중인 토큰 갱신이 있으면 끝난 뒤에 만든다.
+   * 로그아웃처럼 그 순간 저장된 리프레시 토큰을 보내야 할 때 body 대신 쓴다.
+   */
+  makeBody?: () => Promise<unknown>;
   /** false면 토큰을 붙이지 않는다 (로그인처럼 공개 주소). 기본 true. */
   auth?: boolean;
 };
@@ -60,14 +65,19 @@ type RequestOptions = {
  * 본문이 없는 성공 응답이면 undefined를 준다. 이때 T는 void로 적는다.
  * 액세스 토큰이 만료되면 한 번 갱신하고 다시 보낸다. 로그인이 끝났으면 토큰을 지우고 로그인 화면으로 보낸다.
  */
-export async function request<T>(path: string, { method = 'GET', body, auth = true }: RequestOptions = {}): Promise<T> {
+export async function request<T>(path: string, { method = 'GET', body, makeBody, auth = true }: RequestOptions = {}): Promise<T> {
   if (!auth) {
     return send<T>(path, method, body, null);
+  }
+  const bodyNow = async () => (makeBody ? makeBody() : body);
+  if (makeBody) {
+    // 갱신이 끝나기 전에 읽으면 곧 지워질 리프레시 토큰을 보낸다
+    await refreshing?.catch(() => undefined);
   }
 
   const sentToken = (await loadTokens())?.accessToken ?? null;
   try {
-    return await send<T>(path, method, body, sentToken);
+    return await send<T>(path, method, await bodyNow(), sentToken);
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401) {
       throw error;
@@ -83,7 +93,8 @@ export async function request<T>(path: string, { method = 'GET', body, auth = tr
   const current = (await loadTokens())?.accessToken ?? null;
   const accessToken = current !== null && current !== sentToken ? current : await refreshOnce();
   try {
-    return await send<T>(path, method, body, accessToken);
+    // 갱신으로 리프레시 토큰이 바뀌었으면 makeBody가 새 것을 넣는다
+    return await send<T>(path, method, await bodyNow(), accessToken);
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
       await endSession();
@@ -125,6 +136,15 @@ async function refresh(): Promise<string> {
 /** 토큰을 지우고 로그인 화면으로 보낸다. */
 async function endSession(): Promise<void> {
   await clearTokens();
+  goToLogin();
+}
+
+/** 로그인 화면으로 간다. 쌓인 앞 화면을 모두 닫아서 뒤로 가기로 돌아가지 못하게 한다. */
+export function goToLogin(): void {
+  // 쌓인 화면이 없으면 (앱을 막 켰을 때) 닫을 것이 없다
+  if (router.canDismiss()) {
+    router.dismissAll();
+  }
   router.replace('/login');
 }
 
