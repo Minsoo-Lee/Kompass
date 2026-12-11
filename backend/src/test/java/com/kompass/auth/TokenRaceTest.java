@@ -160,6 +160,29 @@ class TokenRaceTest {
 		assertThat(count("device_tokens")).isZero();
 	}
 
+	@Test
+	void 사용자를_지우는_중에_온_발급은_401이다() {
+		CompletableFuture<IssuedTokens> issue = new CompletableFuture<>();
+		transaction.executeWithoutResult(status -> {
+			jdbc.update("DELETE FROM users WHERE id = ?", userId);
+			issue.completeAsync(() -> tokenService.issue(userId));
+			waitUntilBlocked();
+		});
+
+		assertThatThrownBy(() -> issue.get(10, TimeUnit.SECONDS)).cause()
+				.isInstanceOfSatisfying(BusinessException.class,
+						exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.UNAUTHORIZED));
+		assertThat(count("refresh_tokens")).isZero();
+	}
+
+	@Test
+	void 찾은_사용자가_발급_전에_지워졌으면_401이다() {
+		jdbc.update("DELETE FROM users WHERE id = ?", userId);
+
+		assertThatThrownBy(() -> tokenService.issue(userId)).isInstanceOfSatisfying(BusinessException.class,
+				exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.UNAUTHORIZED));
+	}
+
 	/** 토큰 행을 지운 바로 뒤에 다른 연결에서 사용자를 지우기 시작한다. */
 	private CompletableFuture<Integer> deleteUserAfterTokenDelete() {
 		CompletableFuture<Integer> deletion = new CompletableFuture<>();

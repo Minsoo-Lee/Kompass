@@ -35,6 +35,7 @@ app/                Expo SDK 58, TypeScript
 1단계(뼈대)에서 만든 뒤부터 쓴다. 바뀌면 이 목록을 고친다.
 
 - 로컬 DB 켜기: `docker compose up -d`
+- 로컬 DB 초기화 (직접 확인 전에 남은 데이터를 지울 때, 서버를 끄고): `docker compose down -v && docker compose up -d`
 - 서버 실행: `cd backend && ./gradlew bootRun --args='--spring.profiles.active=local'`
 - 서버 테스트: `cd backend && ./gradlew test`
 - 앱 실행: `cd app && npx expo start` (안드로이드 에뮬레이터는 `a`)

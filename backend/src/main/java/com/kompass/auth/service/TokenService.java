@@ -49,8 +49,11 @@ public class TokenService {
 		this.clock = clock;
 	}
 
+	/** 사용자가 이미 지워졌으면 401이다. */
 	@Transactional
 	public IssuedTokens issue(Long userId) {
+		// 찾은 뒤 지워진 사용자에게 토큰 행을 넣으면 외래 키 오류(500)가 난다. 갱신과 같은 순서로 사용자부터 잡는다
+		userRepository.lockAgainstDelete(userId).orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
 		String refreshToken = newRefreshToken();
 		OffsetDateTime expiresAt = OffsetDateTime.now(clock).truncatedTo(ChronoUnit.MICROS).plus(REFRESH_LIFETIME);
 		refreshTokenStore.save(userId, hash(refreshToken), expiresAt);

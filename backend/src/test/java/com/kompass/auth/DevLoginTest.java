@@ -3,6 +3,7 @@ package com.kompass.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -179,6 +180,26 @@ class DevLoginTest {
 		assertThat(accounts()).isEqualTo(initial);
 		assertThat(jdbc.queryForObject("SELECT created_at FROM users WHERE provider_user_id = ?",
 				OffsetDateTime.class, providerUserId)).isEqualTo("2026-11-30T21:30:00.123456+09:00");
+	}
+
+	@Test
+	void 코치가_거절한_newbie는_다시_로그인하면_처음_상태로_만든다() throws Exception {
+		List<Map<String, Object>> initial = accounts();
+		String newbieToken = login("newbie").get("accessToken").asString();
+		mockMvc.perform(put("/api/users/me/name").header(HttpHeaders.AUTHORIZATION, "Bearer " + newbieToken)
+				.contentType(MediaType.APPLICATION_JSON).content("{\"realName\":\"새사람\"}"))
+				.andExpect(status().isOk());
+		long old = userId("newbie");
+		String coachToken = login("coach").get("accessToken").asString();
+
+		mockMvc.perform(post("/api/coach/signups/{userId}/reject", old)
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + coachToken))
+				.andExpect(status().isNoContent());
+
+		JsonNode user = login("newbie").get("user");
+		assertThat(user.get("id").asLong()).isNotEqualTo(old);
+		assertThat(user.get("status").asString()).isEqualTo("NAME_REQUIRED");
+		assertThat(accounts()).isEqualTo(initial);
 	}
 
 	@Test

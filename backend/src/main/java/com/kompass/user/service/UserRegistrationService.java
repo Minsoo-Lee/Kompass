@@ -7,6 +7,8 @@ import java.time.temporal.ChronoUnit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.kompass.global.error.BusinessException;
+import com.kompass.global.error.ErrorCode;
 import com.kompass.user.domain.SocialProvider;
 import com.kompass.user.domain.User;
 import com.kompass.user.repository.UserRepository;
@@ -44,7 +46,8 @@ public class UserRegistrationService {
 				OffsetDateTime.now(clock).truncatedTo(ChronoUnit.MICROS));
 		return userRepository
 				.findByProviderAndProviderUserIdAndDeletedAtIsNull(newUser.provider(), newUser.providerUserId())
-				.orElseThrow();
+				// 있던 행이 그사이 지워진 경우다
+				.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
 	}
 
 }

@@ -1,6 +1,7 @@
 package com.kompass.user.repository;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -10,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 
 import com.kompass.user.domain.SocialProvider;
 import com.kompass.user.domain.User;
+import com.kompass.user.domain.UserStatus;
 
 /** 사용자를 DB에서 찾고 넣는다. */
 public interface UserRepository extends JpaRepository<User, Long> {
@@ -17,6 +19,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
 	Optional<User> findByIdAndDeletedAtIsNull(Long id);
 
 	Optional<User> findByProviderAndProviderUserIdAndDeletedAtIsNull(SocialProvider provider, String providerUserId);
+
+	List<User> findByStatusAndDeletedAtIsNullOrderByCreatedAtAscIdAsc(UserStatus status);
 
 	/** 이 트랜잭션이 끝날 때까지 사용자 행이 지워지지 않게 잡는다. 이미 지운 사용자면 비어 있다. */
 	// KEY SHARE는 행 삭제만 막는다. 실명 입력이나 가입 승인은 기다리게 하지 않는다
@@ -47,5 +51,20 @@ public interface UserRepository extends JpaRepository<User, Long> {
 			@Param("realName") String realName, @Param("provider") String provider,
 			@Param("providerUserId") String providerUserId, @Param("approvedAt") OffsetDateTime approvedAt,
 			@Param("now") OffsetDateTime now);
+
+	/** 가입 승인 대기일 때만 활성으로 바꾸고 승인 시각을 넣는다. 바꾼 행 수(0 또는 1)를 돌려준다. */
+	@Modifying(clearAutomatically = true, flushAutomatically = true)
+	@Query("""
+			UPDATE User u SET u.status = com.kompass.user.domain.UserStatus.ACTIVE, u.approvedAt = :now,
+				u.updatedAt = :now
+			WHERE u.id = :id AND u.deletedAt IS NULL AND u.status = com.kompass.user.domain.UserStatus.PENDING""")
+	int approveIfPending(@Param("id") Long id, @Param("now") OffsetDateTime now);
+
+	/** 가입 승인 대기일 때만 행을 실제로 지운다. 딸린 행은 DB의 CASCADE로 지워진다. 지운 행 수(0 또는 1)를 돌려준다. */
+	@Modifying(clearAutomatically = true, flushAutomatically = true)
+	@Query("""
+			DELETE FROM User u
+			WHERE u.id = :id AND u.deletedAt IS NULL AND u.status = com.kompass.user.domain.UserStatus.PENDING""")
+	int deleteIfPending(@Param("id") Long id);
 
 }

@@ -122,3 +122,31 @@
 - **시기를 정하지 않음 (민수 결정 대기):** 글자 수를 세는 단위. 지금은 Java의 UTF-16 단위라 이모지는 2자로 센다. DB VARCHAR(20)은 글자 단위라 DB에 들어갈 값도 400이 날 수 있다. 앱 키보드는 보통 완성형 한글을 보내서 실제 문제는 적을 것으로 본다. (`UpdateNameRequest.java`)
 - **시기를 정하지 않음 (민수 결정 대기):** 서버 전체의 요청 본문 크기 제한. 지금은 없어서 아주 큰 본문도 읽는다. 추천은 출시 준비 때 정하는 것이다.
 - **로컬 확인용:** 테스트 계정 SQL은 이미 있는 계정을 건드리지 않아, `newbie`에 실명을 넣은 뒤에는 서버를 다시 켜도 처음 상태로 돌아가지 않는다. 다시 확인하려면 DB에서 `dev-newbie` 행의 실명을 NULL로, 상태를 NAME_REQUIRED로 되돌린다. (`{main}/resources/db/local/R__dev_accounts.sql`)
+
+## 2-5 (2026-12-11)
+
+경로 앞부분 `{main}`, `{test}`는 2-1과 같다.
+
+### 정한 것
+
+문서와 다르게 만든 것: 없음
+
+문서에 없어 새로 정한 것:
+
+- **requestedAt:** 사용자 행을 만든 시각(`users.created_at`), 곧 처음 로그인한 시각이다. 실명을 낸 시각이 아니어서 실명을 늦게 낸 사람은 목록에서 실제보다 앞선다. 그 시각을 담을 칸이 없어 지금대로 두었다(민수 결정). (`{main}/user/dto/SignupResponse.java`)
+- **목록 순서:** `created_at`이 이른 순, 같으면 id 순이다. 소프트 삭제된 사용자는 빠진다. (`{main}/user/repository/UserRepository.java`)
+- **승인과 거절:** 조건부 UPDATE(`approveIfPending`)와 조건부 DELETE(`deleteIfPending`) 한 문장으로 처리한다. 바뀐 행이 없으면 행이 살아 있으면 409 `NOT_PENDING_SIGNUP`, 없으면 404 `NOT_FOUND`다. (`UserRepository.java`, `{main}/user/service/SignupService.java`)
+- **404와 409:** 소프트 삭제된 사용자는 404, 코치 계정을 승인하거나 거절하면 409다. (`SignupService.java`)
+- **동시 요청:** 거절이 먼저 끝나면 뒤의 승인은 404, 승인이 먼저 끝나면 뒤의 거절은 409, 승인 두 번은 409다. (`{test}/user/service/SignupServiceTest.java`)
+- **교착:** 거절의 DELETE는 사용자 행부터 잠그고 딸린 행을 지운다. 갱신, 로그아웃, 발급도 사용자 행을 먼저 잡으므로(2-3) 순서가 같다. 승인은 key가 아닌 칸만 바꿔 `FOR KEY SHARE`와 부딪히지 않는다.
+- **로그인 도중 삭제 (2-2에서 미룬 것, 민수 결정으로 여기서 고침):** 토큰 발급이 먼저 `lockAgainstDelete`로 사용자 행을 잡고, 이미 지워졌으면 500 대신 401 `UNAUTHORIZED`다. 찾기 또는 만들기에서 넣기를 건너뛴 뒤 다시 찾을 때 행이 없어도 401이다. 테스트 로그인이 지워진 계정을 다시 만드는 동작은 그대로다. (`{main}/auth/service/TokenService.java`, `{main}/user/service/UserRegistrationService.java`, `{test}/auth/TokenRaceTest.java`, `{test}/auth/DevLoginTest.java`)
+- **로그:** 목록 응답을 글자로 바꿔도 실명이 나오지 않는다. 검수에서 찾아 고쳤다. (`SignupResponse.java`, `{test}/user/dto/SignupResponseTest.java`)
+- **숫자가 아닌 userId:** 기존 처리 그대로 400 `VALIDATION_ERROR`다.
+- **로컬 DB 초기화:** 직접 확인 전에 남은 데이터를 지우는 명령을 CLAUDE.md 명령어 목록에 넣었다(민수 결정). 다음 기능부터 확인 방법을 안내할 때 필요하면 이 명령을 첫 순서로 적는다. (`CLAUDE.md`)
+
+### 미룬 것
+
+- **6단계:** 승인 뒤 피코칭자에게 가는 N3(가입 승인) 알림. 자리에 TODO만 있다. (`SignupService.java`)
+- **8단계:** 거절할 때 Apple 사용자의 토큰 철회. 자리에 TODO만 있다. (`SignupService.java`)
+- **2-7 (앱):** 로그인 응답이 401 `UNAUTHORIZED`일 수 있게 됐다. 앱에서 어떻게 보여 줄지 정한다.
+- **확인하지 않음:** `UserRegistrationService.java`의 새 401은 재현이 거의 안 돼 테스트가 없다. 발급 쪽 401은 `TokenRaceTest`로 시험했다.
