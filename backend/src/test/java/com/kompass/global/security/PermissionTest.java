@@ -177,6 +177,14 @@ class PermissionTest {
 		expectError(mockMvc.perform(request), businessError(api, caller), false);
 	}
 
+	// 위의 표는 업무 에러를 허용만 하므로 코치의 탈퇴가 실제로 COACH_CANNOT_WITHDRAW인지 따로 본다
+	@ParameterizedTest
+	@CsvSource({ "ANONYMOUS,UNAUTHORIZED", "NAME_REQUIRED,SIGNUP_NOT_APPROVED", "PENDING,SIGNUP_NOT_APPROVED",
+			"COACH,COACH_CANNOT_WITHDRAW" })
+	void 승인된_피코칭자가_아니면_탈퇴하지_못한다(Caller caller, ErrorCode expected) throws Exception {
+		expectError(call("DELETE /api/users/me", caller), expected, false);
+	}
+
 	/** 보안 규칙은 통과했지만 서비스가 401이나 403으로 답할 수 있는 업무 에러. 없으면 null이다. */
 	private static ErrorCode businessError(String api, Caller caller) {
 		return switch (api) {

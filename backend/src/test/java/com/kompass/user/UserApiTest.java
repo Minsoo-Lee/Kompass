@@ -2,19 +2,27 @@ package com.kompass.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.logging.LogLevel;
 import org.springframework.boot.logging.LoggingSystem;
@@ -23,19 +31,25 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import com.kompass.auth.dto.IssuedTokens;
+import com.kompass.auth.service.TokenService;
 import com.kompass.global.error.ErrorCode;
 import com.kompass.global.security.AccessTokenProvider;
 import com.kompass.support.IntegrationTest;
 
-/** 내 정보와 실명 입력 API를 실제 토큰으로 시험한다. */
+/** 내 정보, 실명 입력, 탈퇴 API를 실제 토큰으로 시험한다. */
 @IntegrationTest
 @ExtendWith(OutputCaptureExtension.class)
 class UserApiTest {
 
 	private static final String REASON = "1~20자로 적어 주세요";
+
+	@MockitoBean
+	private Clock clock;
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -48,6 +62,15 @@ class UserApiTest {
 
 	@Autowired
 	private LoggingSystem loggingSystem;
+
+	@Autowired
+	private TokenService tokenService;
+
+	@BeforeEach
+	void 시계를_고정한다() {
+		Mockito.when(clock.getZone()).thenReturn(ZoneId.of("Asia/Seoul"));
+		Mockito.when(clock.instant()).thenReturn(Instant.parse("2026-11-30T12:30:00Z"));
+	}
 
 	@AfterEach
 	void 사용자를_지운다() {
@@ -241,6 +264,39 @@ class UserApiTest {
 
 		assertThat(output).contains("UpdateNameRequest[실명 숨김]").contains("UserResponse[");
 		assertThat(output).doesNotContain("비밀이름");
+	}
+
+	@Test
+	void 탈퇴하면_204이고_그_사람의_토큰은_모두_401이다() throws Exception {
+		long id = user("COACHEE", "ACTIVE", "김민지");
+		IssuedTokens tokens = tokenService.issue(id);
+
+		mockMvc.perform(delete("/api/users/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.accessToken()))
+				.andExpect(status().isNoContent())
+				.andExpect(content().string(""));
+
+		expectError(mockMvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"refreshToken\":\"" + tokens.refreshToken() + "\"}")), ErrorCode.INVALID_REFRESH_TOKEN);
+		expectError(mockMvc.perform(get("/api/users/me")
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.accessToken())), ErrorCode.UNAUTHORIZED);
+		expectError(mockMvc.perform(delete("/api/users/me")
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.accessToken())), ErrorCode.UNAUTHORIZED);
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "COACH,ACTIVE,코치,COACH_CANNOT_WITHDRAW", "COACHEE,PENDING,김민지,SIGNUP_NOT_APPROVED",
+			"COACHEE,NAME_REQUIRED,,SIGNUP_NOT_APPROVED" })
+	void 코치와_승인_전_사용자는_탈퇴하지_못한다(String role, String status, String name, ErrorCode expected)
+			throws Exception {
+		long id = user(role, status, name);
+
+		expectError(mockMvc.perform(delete("/api/users/me").header(HttpHeaders.AUTHORIZATION, bearer(id))), expected);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE id = ?", Integer.class, id)).isOne();
+	}
+
+	@Test
+	void 토큰_없이_탈퇴하면_401이다() throws Exception {
+		expectError(mockMvc.perform(delete("/api/users/me")), ErrorCode.UNAUTHORIZED);
 	}
 
 	private ResultActions setName(long id, String json) throws Exception {

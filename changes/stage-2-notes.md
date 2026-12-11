@@ -150,3 +150,26 @@
 - **8단계:** 거절할 때 Apple 사용자의 토큰 철회. 자리에 TODO만 있다. (`SignupService.java`)
 - **2-7 (앱):** 로그인 응답이 401 `UNAUTHORIZED`일 수 있게 됐다. 앱에서 어떻게 보여 줄지 정한다.
 - **확인하지 않음:** `UserRegistrationService.java`의 새 401은 재현이 거의 안 돼 테스트가 없다. 발급 쪽 401은 `TokenRaceTest`로 시험했다.
+
+## 2-6 (2026-12-11)
+
+경로 앞부분 `{main}`, `{test}`는 2-1과 같다.
+
+### 정한 것
+
+문서와 다르게 만든 것: 없음
+
+문서에 없어 새로 정한 것:
+
+- **삭제 방식:** 승인된 피코칭자일 때만 지우는 조건부 DELETE(`deleteIfActiveCoachee`) 한 문장이다. 2-5의 `deleteIfPending`과 같다. 동시에 두 번 와도 한 번만 지운다. (`{main}/user/repository/UserRepository.java`)
+- **지운 행이 없을 때:** 다시 읽어 에러를 고른다. 없거나 소프트 삭제된 사용자는 401 `UNAUTHORIZED`, 코치는 403 `COACH_CANNOT_WITHDRAW`, 그 밖은 403 `SIGNUP_NOT_APPROVED`다. 승인 전 사용자는 보안 설정이 먼저 막고, 서비스의 403은 대비다. (`{main}/user/service/UserService.java`)
+- **탈퇴 뒤 같은 토큰:** 액세스 토큰으로 `/api/users/me`를 부르거나 다시 탈퇴하면 401 `UNAUTHORIZED`, 리프레시 토큰으로 갱신하면 401 `INVALID_REFRESH_TOKEN`이다. (`{test}/user/UserApiTest.java`)
+- **갱신이나 로그인 도중 탈퇴:** 갱신과 발급이 `lockAgainstDelete`로 사용자 행을 먼저 잡으면 탈퇴는 기다렸다가 새 토큰까지 CASCADE로 지운다. 탈퇴가 먼저 끝나면 로그인은 401이다. 2-2에서 미룬 "로그인 도중 삭제 500"은 생기지 않는다. (`{test}/user/service/UserServiceTest.java`)
+- **PermissionTest:** 표 테스트는 업무 에러를 허용만 하므로, 탈퇴는 역할별 실제 에러 코드를 따로 확인한다. 2-1에서 미룬 `COACH_CANNOT_WITHDRAW` 확인을 마쳤다. (`{test}/global/security/PermissionTest.java`)
+
+### 미룬 것
+
+- **8단계:** 탈퇴할 때 Apple 사용자의 토큰 철회. 자리에 TODO만 있다. (`UserService.java`)
+- **3~5단계:** plans, daily_records 같은 테이블을 만들 때 FK에 `ON DELETE CASCADE`를 넣고 "탈퇴하면 함께 지워짐" 테스트를 더한다. 지금은 refresh_tokens, device_tokens만 확인했다.
+- **2-8 (앱):** 설정 화면의 탈퇴 버튼과 한 번 더 확인.
+- **확인하지 않음:** 실명 입력이나 승인과 동시에 탈퇴하는 경우. 코드를 읽고 문제없다고 판단했고 테스트는 없다.

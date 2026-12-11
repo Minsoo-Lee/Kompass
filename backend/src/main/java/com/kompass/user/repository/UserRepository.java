@@ -67,4 +67,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
 			WHERE u.id = :id AND u.deletedAt IS NULL AND u.status = com.kompass.user.domain.UserStatus.PENDING""")
 	int deleteIfPending(@Param("id") Long id);
 
+	/** 승인된 피코칭자일 때만 행을 실제로 지운다. 딸린 행은 DB의 CASCADE로 지워진다. 지운 행 수(0 또는 1)를 돌려준다. */
+	@Modifying(clearAutomatically = true, flushAutomatically = true)
+	@Query("""
+			DELETE FROM User u
+			WHERE u.id = :id AND u.deletedAt IS NULL AND u.role = com.kompass.user.domain.UserRole.COACHEE
+				AND u.status = com.kompass.user.domain.UserStatus.ACTIVE""")
+	int deleteIfActiveCoachee(@Param("id") Long id);
+
 }

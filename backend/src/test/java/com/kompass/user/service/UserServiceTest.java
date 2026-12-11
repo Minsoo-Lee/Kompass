@@ -29,6 +29,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.kompass.auth.service.TokenService;
 import com.kompass.global.error.BusinessException;
 import com.kompass.global.error.ErrorCode;
 import com.kompass.support.IntegrationTest;
@@ -37,7 +38,7 @@ import com.kompass.user.domain.UserRole;
 import com.kompass.user.domain.UserStatus;
 import com.kompass.user.dto.UserResponse;
 
-/** 내 정보 조회와 실명 입력을 시험한다. */
+/** 내 정보 조회, 실명 입력, 탈퇴를 시험한다. */
 @IntegrationTest
 class UserServiceTest {
 
@@ -52,6 +53,9 @@ class UserServiceTest {
 
 	@Autowired
 	private TransactionTemplate transaction;
+
+	@Autowired
+	private TokenService tokenService;
 
 	@BeforeEach
 	void 시계를_고정한다() {
@@ -157,6 +161,86 @@ class UserServiceTest {
 		assertThat(succeeded).isEqualTo(1);
 		assertThat(jdbc.queryForObject("SELECT status FROM users WHERE id = ?", String.class, id))
 				.isEqualTo("PENDING");
+	}
+
+	@Test
+	void 탈퇴하면_사용자와_딸린_행을_실제로_지운다() {
+		long id = user("COACHEE", "ACTIVE", "김민지");
+		long other = user("COACHEE", "ACTIVE", "다른이");
+		for (long userId : new long[] { id, other }) {
+			tokenService.issue(userId);
+			jdbc.update("""
+					INSERT INTO device_tokens (user_id, expo_push_token, platform, created_at, updated_at)
+					VALUES (?, md5(random()::text), 'IOS', now(), now())""", userId);
+		}
+
+		service.withdraw(id);
+
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE id = ?", Integer.class, id)).isZero();
+		assertThat(jdbc.queryForList("SELECT user_id FROM refresh_tokens", Long.class)).containsExactly(other);
+		assertThat(jdbc.queryForList("SELECT user_id FROM device_tokens", Long.class)).containsExactly(other);
+		assertError(() -> service.withdraw(id), ErrorCode.UNAUTHORIZED);
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "COACH,ACTIVE,코치,COACH_CANNOT_WITHDRAW", "COACH,NAME_REQUIRED,,COACH_CANNOT_WITHDRAW",
+			"COACHEE,PENDING,김민지,SIGNUP_NOT_APPROVED", "COACHEE,NAME_REQUIRED,,SIGNUP_NOT_APPROVED" })
+	void 승인된_피코칭자가_아니면_지우지_않는다(String role, String status, String name, ErrorCode expected) {
+		long id = user(role, status, name);
+
+		assertError(() -> service.withdraw(id), expected);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE id = ?", Integer.class, id)).isOne();
+	}
+
+	@Test
+	void 소프트_삭제했거나_없는_사용자의_탈퇴는_401이다() {
+		long id = user("COACHEE", "ACTIVE", "김민지");
+		jdbc.update("UPDATE users SET deleted_at = now() WHERE id = ?", id);
+
+		assertError(() -> service.withdraw(id), ErrorCode.UNAUTHORIZED);
+		assertError(() -> service.withdraw(id + 1000), ErrorCode.UNAUTHORIZED);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE id = ?", Integer.class, id)).isOne();
+	}
+
+	@Test
+	void 탈퇴하는_중에_온_탈퇴는_401이다() {
+		long id = user("COACHEE", "ACTIVE", "김민지");
+		CompletableFuture<Void> second = new CompletableFuture<>();
+
+		transaction.executeWithoutResult(status -> {
+			service.withdraw(id);
+			second.completeAsync(() -> {
+				service.withdraw(id);
+				return null;
+			});
+			waitUntilBlocked();
+		});
+
+		assertThatThrownBy(() -> second.get(10, TimeUnit.SECONDS)).cause()
+				.isInstanceOfSatisfying(BusinessException.class,
+						exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.UNAUTHORIZED));
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM users", Integer.class)).isZero();
+	}
+
+	// 갱신이 사용자 행을 먼저 잡으므로 탈퇴는 기다렸다가 새로 받은 토큰까지 지운다
+	@Test
+	void 갱신하는_중에_온_탈퇴는_기다렸다가_새_토큰까지_지운다() {
+		long id = user("COACHEE", "ACTIVE", "김민지");
+		String refreshToken = tokenService.issue(id).refreshToken();
+		CompletableFuture<Void> withdraw = new CompletableFuture<>();
+
+		transaction.executeWithoutResult(status -> {
+			tokenService.refresh(refreshToken);
+			withdraw.completeAsync(() -> {
+				service.withdraw(id);
+				return null;
+			});
+			waitUntilBlocked();
+		});
+
+		assertThat(withdraw).succeedsWithin(Duration.ofSeconds(10));
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM users", Integer.class)).isZero();
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_tokens", Integer.class)).isZero();
 	}
 
 	private long user(String role, String status, String realName) {
