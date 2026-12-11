@@ -1,13 +1,28 @@
-import { ERROR_CODES, type ErrorCode, type ErrorResponse, type FieldError } from '@/types/error';
+import { router } from 'expo-router';
 
-/** 안드로이드 에뮬레이터에서 맥의 로컬 서버를 가리키는 주소. */
+import { ERROR_CODES, type ErrorCode, type FieldError } from '@/types/error';
+import type { TokenPair } from '@/types/user';
+
+import { clearTokens, loadTokens, saveTokens } from './tokens';
+
+/** 개발 모드에서만 쓰는 기본 주소. 안드로이드 에뮬레이터에서 맥의 로컬 서버를 가리킨다. */
 const DEFAULT_API_URL = 'http://10.0.2.2:8080';
 /** 요청을 시작해서 본문을 다 받을 때까지 기다리는 시간 (밀리초). */
 const TIMEOUT_MS = 10_000;
-const RETRY_LATER_MESSAGE = '잠시 후 다시 시도해 주세요';
+export const RETRY_LATER_MESSAGE = '잠시 후 다시 시도해 주세요';
+const LOGIN_AGAIN_MESSAGE = '다시 로그인해 주세요';
 
 // EXPO_PUBLIC_ 값은 점으로 이어 적어야 앱에 들어간다.
-const API_URL = (process.env.EXPO_PUBLIC_API_URL?.trim() || DEFAULT_API_URL).replace(/\/+$/, '');
+const API_URL = resolveApiUrl(process.env.EXPO_PUBLIC_API_URL);
+
+function resolveApiUrl(value: string | undefined): string {
+  const url = value?.trim() || (__DEV__ ? DEFAULT_API_URL : '');
+  if (url === '') {
+    // 출시용에서 주소를 빠뜨리면 엉뚱한 곳을 부르지 않고 켜질 때 바로 멈춘다
+    throw new Error('EXPO_PUBLIC_API_URL is required in release builds');
+  }
+  return url.replace(/\/+$/, '');
+}
 
 type ApiErrorDetail = {
   status: number | null;
@@ -36,14 +51,93 @@ export class ApiError extends Error {
 type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
+  /** false면 토큰을 붙이지 않는다 (로그인처럼 공개 주소). 기본 true. */
+  auth?: boolean;
 };
 
 /**
  * 서버를 부른다. path는 '/api/...'로 시작한다.
  * 본문이 없는 성공 응답이면 undefined를 준다. 이때 T는 void로 적는다.
+ * 액세스 토큰이 만료되면 한 번 갱신하고 다시 보낸다. 로그인이 끝났으면 토큰을 지우고 로그인 화면으로 보낸다.
  */
-export async function request<T>(path: string, { method = 'GET', body }: RequestOptions = {}): Promise<T> {
+export async function request<T>(path: string, { method = 'GET', body, auth = true }: RequestOptions = {}): Promise<T> {
+  if (!auth) {
+    return send<T>(path, method, body, null);
+  }
+
+  const sentToken = (await loadTokens())?.accessToken ?? null;
+  try {
+    return await send<T>(path, method, body, sentToken);
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401) {
+      throw error;
+    }
+    if (error.code !== 'TOKEN_EXPIRED') {
+      // 토큰이 없거나 잘못됐거나, 계정이 지워졌다 (가입 거절, 탈퇴)
+      await endSession();
+      throw error;
+    }
+  }
+
+  // 그 사이 다른 요청이 이미 갱신했으면 새 토큰으로 바로 다시 보낸다
+  const current = (await loadTokens())?.accessToken ?? null;
+  const accessToken = current !== null && current !== sentToken ? current : await refreshOnce();
+  try {
+    return await send<T>(path, method, body, accessToken);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      await endSession();
+    }
+    throw error;
+  }
+}
+
+let refreshing: Promise<string> | null = null;
+
+/** 여러 요청이 동시에 만료돼도 갱신은 한 번만 한다. 서버는 리프레시 토큰을 한 번만 받는다. */
+function refreshOnce(): Promise<string> {
+  refreshing ??= refresh().finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
+}
+
+/** 새 액세스 토큰을 준다. 실패하면 ApiError를 던진다. */
+async function refresh(): Promise<string> {
+  const refreshToken = (await loadTokens())?.refreshToken;
+  if (!refreshToken) {
+    await endSession();
+    throw new ApiError({ status: 401, code: 'UNAUTHORIZED', message: LOGIN_AGAIN_MESSAGE });
+  }
+  try {
+    const tokens = await send<TokenPair>('/api/auth/refresh', 'POST', { refreshToken }, null);
+    await saveTokens(tokens);
+    return tokens.accessToken;
+  } catch (error) {
+    // 서버가 리프레시 토큰을 거절했을 때만 로그인을 끝낸다. 서버가 꺼져 있거나 5xx면 토큰을 그대로 둔다
+    if (error instanceof ApiError && (error.status === 400 || error.status === 401)) {
+      await endSession();
+    }
+    throw error;
+  }
+}
+
+/** 토큰을 지우고 로그인 화면으로 보낸다. */
+async function endSession(): Promise<void> {
+  await clearTokens();
+  router.replace('/login');
+}
+
+async function send<T>(
+  path: string,
+  method: NonNullable<RequestOptions['method']>,
+  body: unknown,
+  accessToken: string | null,
+): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
+  if (accessToken !== null) {
+    headers.Authorization = `Bearer ${accessToken}`;
+  }
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
   }
@@ -65,12 +159,7 @@ export async function request<T>(path: string, { method = 'GET', body }: Request
   const data = parseJson(text);
 
   if (!ok) {
-    if (isErrorResponse(data)) {
-      const { code, message, fieldErrors } = data;
-      throw new ApiError({ status, code, message, fieldErrors: fieldErrors ?? [] });
-    }
-    // JSON이 아니거나 약속한 모양이 아닌 오류 응답 (예: HTML 400)
-    throw new ApiError({ status, code: null, message: RETRY_LATER_MESSAGE });
+    throw toApiError(status, data);
   }
 
   if (text.trim() === '') {
@@ -121,17 +210,16 @@ function parseJson(text: string): unknown {
   }
 }
 
-function isErrorResponse(data: unknown): data is ErrorResponse {
-  if (!isObject(data)) {
-    return false;
+/** 서버가 준 message가 있으면 모르는 code여도 그 문구를 보여준다 (code는 null). */
+function toApiError(status: number, data: unknown): ApiError {
+  if (!isObject(data) || typeof data.message !== 'string' || data.message.trim() === '') {
+    // JSON이 아니거나 약속한 모양이 아닌 오류 응답 (예: HTML 400)
+    return new ApiError({ status, code: null, message: RETRY_LATER_MESSAGE });
   }
-  return (
-    ERROR_CODES.some((code) => code === data.code) &&
-    typeof data.message === 'string' &&
-    // 서버가 값이 없을 때 null로 보내도 받는다
-    (data.fieldErrors == null ||
-      (Array.isArray(data.fieldErrors) && data.fieldErrors.every(isFieldError)))
-  );
+  const code = ERROR_CODES.find((known) => known === data.code) ?? null;
+  // 서버가 값이 없을 때 null로 보내도 받는다
+  const fieldErrors = Array.isArray(data.fieldErrors) ? data.fieldErrors.filter(isFieldError) : [];
+  return new ApiError({ status, code, message: data.message, fieldErrors });
 }
 
 function isFieldError(data: unknown): data is FieldError {
