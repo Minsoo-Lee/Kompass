@@ -40,6 +40,9 @@ public class User extends SoftDeleteEntity {
 	@Column(name = "provider_user_id", nullable = false)
 	private String providerUserId;
 
+	@Column(name = "name_created_at")
+	private OffsetDateTime nameCreatedAt;
+
 	@Column(name = "approved_at")
 	private OffsetDateTime approvedAt;
 
@@ -67,6 +70,10 @@ public class User extends SoftDeleteEntity {
 
 	public SocialProvider getProvider() {
 		return provider;
+	}
+
+	public OffsetDateTime getNameCreatedAt() {
+		return nameCreatedAt;
 	}
 
 }

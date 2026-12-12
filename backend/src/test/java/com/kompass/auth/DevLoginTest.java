@@ -180,6 +180,10 @@ class DevLoginTest {
 		assertThat(accounts()).isEqualTo(initial);
 		assertThat(jdbc.queryForObject("SELECT created_at FROM users WHERE provider_user_id = ?",
 				OffsetDateTime.class, providerUserId)).isEqualTo("2026-11-30T21:30:00.123456+09:00");
+		// 실명을 받은 상태로 만든 계정은 실명 제출 시각도 지금이다
+		assertThat(jdbc.queryForObject("SELECT name_created_at FROM users WHERE provider_user_id = ?",
+				OffsetDateTime.class, providerUserId))
+				.isEqualTo(account == DevAccount.NEWBIE ? null : OffsetDateTime.parse("2026-11-30T21:30:00.123456+09:00"));
 	}
 
 	@Test

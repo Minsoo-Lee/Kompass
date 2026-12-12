@@ -94,7 +94,7 @@ class InitMigrationTest {
 	// docs/db-design.md 3장을 옮긴 것. 공통 컬럼은 아래에서 더한다
 	@ParameterizedTest
 	@CsvSource(delimiter = '|', value = {
-			"users|role VARCHAR(20), status VARCHAR(20), real_name VARCHAR(20), provider VARCHAR(20), provider_user_id VARCHAR(255), approved_at TIMESTAMPTZ, apple_refresh_token TEXT",
+			"users|role VARCHAR(20), status VARCHAR(20), real_name VARCHAR(20), provider VARCHAR(20), provider_user_id VARCHAR(255), name_created_at TIMESTAMPTZ, approved_at TIMESTAMPTZ, apple_refresh_token TEXT",
 			"plans|user_id BIGINT, goal VARCHAR(100), duration_weeks SMALLINT, status VARCHAR(20), approved_at TIMESTAMPTZ, start_date DATE, end_date DATE, stopped_at TIMESTAMPTZ",
 			"plan_tasks|plan_id BIGINT, position SMALLINT, title VARCHAR(30)",
 			"plan_rejections|plan_id BIGINT, reason VARCHAR(300)",
@@ -128,7 +128,7 @@ class InitMigrationTest {
 				SELECT table_name || '.' || column_name FROM information_schema.columns
 				WHERE table_schema = 'public' AND is_nullable = 'YES' AND column_name <> 'deleted_at'
 				AND table_name <> 'flyway_schema_history'""", String.class))
-				.containsExactlyInAnyOrder("users.real_name", "users.approved_at", "users.apple_refresh_token",
+				.containsExactlyInAnyOrder("users.real_name", "users.name_created_at", "users.approved_at", "users.apple_refresh_token",
 						"plans.approved_at", "plans.start_date", "plans.end_date", "plans.stopped_at",
 						"daily_records.comment");
 	}

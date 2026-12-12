@@ -65,6 +65,7 @@ class UserRegistrationServiceTest {
 		Map<String, Object> row = jdbc.queryForMap("SELECT * FROM users");
 		assertThat(row.get("provider_user_id")).isEqualTo("g-1");
 		assertThat(row.get("approved_at")).isNull();
+		assertThat(row.get("name_created_at")).isNull();
 		assertThat(row.get("apple_refresh_token")).isNull();
 	}
 

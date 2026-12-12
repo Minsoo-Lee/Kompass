@@ -2,6 +2,7 @@ package com.kompass.user;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -80,6 +81,35 @@ class SignupApiTest {
 				.andExpect(jsonPath("$[0].requestedAt").value("2026-11-28T10:00:00+09:00"))
 				.andExpect(jsonPath("$[1].userId").value(late))
 				.andExpect(jsonPath("$[1].requestedAt").value("2026-11-29T10:00:00+09:00"));
+	}
+
+	@Test
+	void 먼저_로그인했어도_실명을_늦게_낸_사람은_뒤에_오고_요청_시각은_실명_제출_시각이다() throws Exception {
+		long slow = user("COACHEE", "PENDING", "늦게냄", "2026-11-20T10:00:00+09:00");
+		jdbc.update("UPDATE users SET name_created_at = '2026-11-29T15:00:00+09:00' WHERE id = ?", slow);
+		long fast = user("COACHEE", "PENDING", "먼저냄", "2026-11-25T10:00:00+09:00");
+
+		mockMvc.perform(asCoach(get("/api/coach/signups")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(2))
+				.andExpect(jsonPath("$[0].userId").value(fast))
+				.andExpect(jsonPath("$[0].requestedAt").value("2026-11-25T10:00:00+09:00"))
+				.andExpect(jsonPath("$[1].userId").value(slow))
+				.andExpect(jsonPath("$[1].requestedAt").value("2026-11-29T15:00:00+09:00"));
+	}
+
+	@Test
+	void 실명을_내면_그_시각이_요청_시각이다() throws Exception {
+		long id = user("COACHEE", "NAME_REQUIRED", null, "2026-11-01T10:00:00+09:00");
+		mockMvc.perform(put("/api/users/me/name")
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessTokenProvider.issue(id))
+				.contentType(MediaType.APPLICATION_JSON).content("{\"realName\":\"김민지\"}"))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(asCoach(get("/api/coach/signups")))
+				.andExpect(jsonPath("$.length()").value(1))
+				.andExpect(jsonPath("$[0].userId").value(id))
+				.andExpect(jsonPath("$[0].requestedAt").value("2026-11-30T21:30:00+09:00"));
 	}
 
 	@Test
@@ -178,11 +208,15 @@ class SignupApiTest {
 		return request.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessTokenProvider.issue(coach));
 	}
 
+	// 실명을 낸 상태면 실명 제출 시각을 만든 시각과 같게 둔다
 	private long user(String role, String status, String realName, String createdAt) {
 		return jdbc.queryForObject("""
-				INSERT INTO users (role, status, real_name, provider, provider_user_id, created_at, updated_at)
-				VALUES (?, ?, ?, 'KAKAO', gen_random_uuid()::text, ?::timestamptz, ?::timestamptz) RETURNING id""",
-				Long.class, role, status, realName, createdAt, createdAt);
+				INSERT INTO users (role, status, real_name, provider, provider_user_id, name_created_at,
+					created_at, updated_at)
+				VALUES (?, ?, ?, 'KAKAO', gen_random_uuid()::text,
+					CASE WHEN ? = 'NAME_REQUIRED' THEN NULL ELSE ?::timestamptz END, ?::timestamptz, ?::timestamptz)
+				RETURNING id""",
+				Long.class, role, status, realName, status, createdAt, createdAt, createdAt);
 	}
 
 	private void expectError(ResultActions result, ErrorCode code) throws Exception {

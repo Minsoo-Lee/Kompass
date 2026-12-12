@@ -29,10 +29,10 @@ public class SignupService {
 		this.clock = clock;
 	}
 
-	/** 가입 승인 대기인 사람을 오래 기다린 순으로. */
+	/** 가입 승인 대기인 사람을 실명을 먼저 낸 순으로. */
 	@Transactional(readOnly = true)
 	public List<SignupResponse> list() {
-		return userRepository.findByStatusAndDeletedAtIsNullOrderByCreatedAtAscIdAsc(UserStatus.PENDING).stream()
+		return userRepository.findByStatusAndDeletedAtIsNullOrderByNameCreatedAtAscIdAsc(UserStatus.PENDING).stream()
 				.map(SignupResponse::from)
 				.toList();
 	}

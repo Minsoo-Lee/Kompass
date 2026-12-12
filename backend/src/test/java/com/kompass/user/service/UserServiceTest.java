@@ -89,6 +89,8 @@ class UserServiceTest {
 		assertThat(row.get("status")).isEqualTo("PENDING");
 		assertThat(jdbc.queryForObject("SELECT updated_at FROM users WHERE id = ?", OffsetDateTime.class, id))
 				.isEqualTo("2026-11-30T21:30:00.123456+09:00");
+		assertThat(jdbc.queryForObject("SELECT name_created_at FROM users WHERE id = ?", OffsetDateTime.class, id))
+				.isEqualTo("2026-11-30T21:30:00.123456+09:00");
 	}
 
 	@ParameterizedTest

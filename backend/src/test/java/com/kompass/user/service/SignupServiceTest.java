@@ -81,6 +81,19 @@ class SignupServiceTest {
 	}
 
 	@Test
+	void 순서와_요청_시각은_첫_로그인이_아니라_실명_제출_시각을_따른다() {
+		long slow = user("PENDING", "늦게냄", "2026-11-20T10:00:00+09:00");
+		jdbc.update("UPDATE users SET name_created_at = '2026-11-29T15:00:00+09:00' WHERE id = ?", slow);
+		long fast = user("PENDING", "먼저냄", "2026-11-25T10:00:00+09:00");
+
+		assertThat(service.list())
+				.extracting(SignupResponse::userId, response -> response.requestedAt().toInstant())
+				.containsExactly(
+						tuple(fast, Instant.parse("2026-11-25T01:00:00Z")),
+						tuple(slow, Instant.parse("2026-11-29T06:00:00Z")));
+	}
+
+	@Test
 	void 대기자가_없으면_빈_목록이다() {
 		assertThat(service.list()).isEmpty();
 	}
@@ -193,11 +206,14 @@ class SignupServiceTest {
 		assertFailed(second, ErrorCode.NOT_PENDING_SIGNUP);
 	}
 
+	// 실명을 낸 상태면 실명 제출 시각을 만든 시각과 같게 둔다
 	private long user(String status, String realName, String createdAt) {
 		return jdbc.queryForObject("""
-				INSERT INTO users (role, status, real_name, provider, provider_user_id, created_at, updated_at)
-				VALUES ('COACHEE', ?, ?, 'KAKAO', gen_random_uuid()::text, ?::timestamptz, ?::timestamptz)
-				RETURNING id""", Long.class, status, realName, createdAt, createdAt);
+				INSERT INTO users (role, status, real_name, provider, provider_user_id, name_created_at,
+					created_at, updated_at)
+				VALUES ('COACHEE', ?, ?, 'KAKAO', gen_random_uuid()::text,
+					CASE WHEN ? = 'NAME_REQUIRED' THEN NULL ELSE ?::timestamptz END, ?::timestamptz, ?::timestamptz)
+				RETURNING id""", Long.class, status, realName, status, createdAt, createdAt, createdAt);
 	}
 
 	private long userAs(String role, String status, String realName) {

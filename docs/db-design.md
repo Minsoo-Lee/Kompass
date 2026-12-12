@@ -67,6 +67,7 @@ erDiagram
 | real_name | VARCHAR(20) NULL | 실명. NAME_REQUIRED일 때만 NULL |
 | provider | VARCHAR(20) CHECK ('KAKAO', 'GOOGLE', 'APPLE') | 가입한 소셜 로그인 |
 | provider_user_id | VARCHAR(255) | 소셜 서비스가 주는 사용자 식별값. UNIQUE(provider, provider_user_id) |
+| name_created_at | TIMESTAMPTZ NULL | 실명을 제출한 시각(가입 요청 시각). NAME_REQUIRED일 때만 NULL |
 | approved_at | TIMESTAMPTZ NULL | 가입 승인 시각 |
 | apple_refresh_token | TEXT NULL | Apple 로그인 사용자만 있음. 탈퇴와 가입 거절 때 Apple 토큰 철회에 씀. 다시 Apple로 보내야 해서 해시가 아니라 암호화해 저장. 암호화 키는 서버 환경 변수에 둠 |
 

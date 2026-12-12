@@ -371,7 +371,7 @@ PRD, 화면 설계, DB 설계를 기준으로 만든 API 명세다. 버전 1은 
 | `userId` | `number` | 사용자 ID |
 | `realName` | `string` | 실명 |
 | `provider` | `string` | `KAKAO`, `GOOGLE`, `APPLE` |
-| `requestedAt` | `datetime` | 가입한 시각 |
+| `requestedAt` | `datetime` | 실명을 제출한 시각. 목록은 이 시각이 이른 순서 |
 
 ### `POST /api/coach/signups/{userId}/approve`
 

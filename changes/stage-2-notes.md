@@ -241,9 +241,9 @@
 ### 고친 것
 
 - **앱 시작 무한 로딩:** 휴대폰 저장소에서 토큰을 읽다 실패하면 로딩만 계속 돌았다. 토큰 읽기를 오류 처리 안으로 옮겨 "잠시 후 다시 시도해 주세요"와 "다시 시도" 버튼이 나오게 했다. (`app/app/index.tsx`)
+- **가입 요청 시각:** 가입 승인 목록의 `requestedAt`과 정렬이 첫 로그인 시각(`created_at`)을 써서, 실명을 늦게 낸 사람이 앞에 섰다. `users.name_created_at`(실명을 제출한 시각)을 추가하고 `requestedAt`과 정렬에 쓴다(민수 결정). 민수가 노션과 `docs/`(db-design users 표, api-spec `requestedAt`)를 고친 뒤 만들었다. 기존 행은 V2에서 `created_at`으로 채운다. (`V2__users_name_created_at.sql`, `UserRepository.java`, `SignupService.java`, `SignupResponse.java`, `db/local/R__dev_accounts.sql`)
 
 ### 미룬 것
 
 - **시기를 정하지 않음 (낮음):** 실명 글자 수를 UTF-16 단위로 센다. 이모지나 드문 한자(CJK 확장 B)는 2자로 세어 20자 이하인데도 400 `VALIDATION_ERROR`가 날 수 있다. 서버는 `codePointCount`, 앱은 `[...realName].length`로 바꾸면 된다. (`backend/src/main/java/com/kompass/user/dto/UpdateNameRequest.java`, `app/app/(auth)/real-name.tsx`)
-- **진행 중:** 가입 승인 목록의 `requestedAt`과 정렬이 첫 로그인 시각(`created_at`)을 쓴다. 실명을 제출한 시각으로 바꾸기로 했다(민수 결정). 민수가 docs를 고친 뒤 컬럼을 추가한다. (`backend/src/main/java/com/kompass/user/dto/SignupResponse.java`, `SignupService.java`)
 - 설정 화면 탈퇴 버튼이 숨은 채 남는 문제는 2-8 미룬 것에 이미 있다.
