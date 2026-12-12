@@ -17,11 +17,12 @@ export default function Index() {
 
   const start = useCallback(async () => {
     setError(null);
-    if ((await loadTokens()) === null) {
-      router.replace('/login');
-      return;
-    }
     try {
+      // 휴대폰 저장소 오류도 아래 catch로 보내 다시 시도 버튼을 띄운다
+      if ((await loadTokens()) === null) {
+        router.replace('/login');
+        return;
+      }
       router.replace(screenFor(await getMe()));
     } catch (e) {
       // 401이면 API 클라이언트가 이미 로그인 화면으로 보냈다

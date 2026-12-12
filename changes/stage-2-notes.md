@@ -235,3 +235,15 @@
 - **시기를 정하지 않음 (낮음):** 동시에 받은 401 여러 개로 `goToLogin`이 겹치면, 개발 모드에서만 POP_TO_TOP 경고 알림이 뜰 수 있다. 출시판에는 나오지 않고 이동 결과는 맞다. (`app/src/api/client.ts`)
 - **제목 줄 화면에 입력 칸을 넣을 때:** `Screen`의 `KeyboardAvoidingView`에 제목 줄 높이(`keyboardVerticalOffset`)를 더해야 한다. (`app/src/components/Screen.tsx`)
 - **확인함:** 민수가 보고의 직접 확인 순서(가입, 승인, 거절, 탈퇴, 로그아웃, 뒤로 버튼, 로그인 화면에서 뒤로 가기)대로 확인했다.
+
+## 2단계 코드 리뷰 후속 (2026-12-12)
+
+### 고친 것
+
+- **앱 시작 무한 로딩:** 휴대폰 저장소에서 토큰을 읽다 실패하면 로딩만 계속 돌았다. 토큰 읽기를 오류 처리 안으로 옮겨 "잠시 후 다시 시도해 주세요"와 "다시 시도" 버튼이 나오게 했다. (`app/app/index.tsx`)
+
+### 미룬 것
+
+- **시기를 정하지 않음 (낮음):** 실명 글자 수를 UTF-16 단위로 센다. 이모지나 드문 한자(CJK 확장 B)는 2자로 세어 20자 이하인데도 400 `VALIDATION_ERROR`가 날 수 있다. 서버는 `codePointCount`, 앱은 `[...realName].length`로 바꾸면 된다. (`backend/src/main/java/com/kompass/user/dto/UpdateNameRequest.java`, `app/app/(auth)/real-name.tsx`)
+- **진행 중:** 가입 승인 목록의 `requestedAt`과 정렬이 첫 로그인 시각(`created_at`)을 쓴다. 실명을 제출한 시각으로 바꾸기로 했다(민수 결정). 민수가 docs를 고친 뒤 컬럼을 추가한다. (`backend/src/main/java/com/kompass/user/dto/SignupResponse.java`, `SignupService.java`)
+- 설정 화면 탈퇴 버튼이 숨은 채 남는 문제는 2-8 미룬 것에 이미 있다.
