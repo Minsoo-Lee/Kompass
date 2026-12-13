@@ -241,7 +241,7 @@
 ### 고친 것
 
 - **앱 시작 무한 로딩:** 휴대폰 저장소에서 토큰을 읽다 실패하면 로딩만 계속 돌았다. 토큰 읽기를 오류 처리 안으로 옮겨 "잠시 후 다시 시도해 주세요"와 "다시 시도" 버튼이 나오게 했다. (`app/app/index.tsx`)
-- **가입 요청 시각:** 가입 승인 목록의 `requestedAt`과 정렬이 첫 로그인 시각(`created_at`)을 써서, 실명을 늦게 낸 사람이 앞에 섰다. `users.name_created_at`(실명을 제출한 시각)을 추가하고 `requestedAt`과 정렬에 쓴다(민수 결정). 민수가 노션과 `docs/`(db-design users 표, api-spec `requestedAt`)를 고친 뒤 만들었다. 기존 행은 V2에서 `created_at`으로 채운다. (`V2__users_name_created_at.sql`, `UserRepository.java`, `SignupService.java`, `SignupResponse.java`, `db/local/R__dev_accounts.sql`)
+- **가입 요청 시각:** 가입 승인 목록의 `requestedAt`과 정렬이 첫 로그인 시각(`created_at`)을 써서, 실명을 늦게 낸 사람이 앞에 섰다. `users.name_created_at`(실명을 제출한 시각)을 추가하고 `requestedAt`과 정렬에 쓴다(민수 결정). 민수의 요청으로 Claude가 노션과 `docs/`(db-design users 표, api-spec `requestedAt`)를 고친 뒤 만들었다. 기존 행은 V2에서 `created_at`으로 채운다. (`V2__users_name_created_at.sql`, `UserRepository.java`, `SignupService.java`, `SignupResponse.java`, `db/local/R__dev_accounts.sql`)
 
 ### 미룬 것
 
