@@ -1,0 +1,107 @@
+package com.kompass.plan.domain;
+
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import com.kompass.global.entity.SoftDeleteEntity;
+
+/** 피코칭자의 계획: 목표 한 문장, 기간, 상태. 할 일과 반려 이력은 따로 있다. */
+@Entity
+@Table(name = "plans")
+public class Plan extends SoftDeleteEntity {
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
+
+	@Column(name = "user_id", nullable = false)
+	private Long userId;
+
+	@Column(nullable = false, length = 100)
+	private String goal;
+
+	// 컬럼이 SMALLINT다
+	@JdbcTypeCode(SqlTypes.SMALLINT)
+	@Column(name = "duration_weeks", nullable = false)
+	private Integer durationWeeks;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, length = 20)
+	private PlanStatus status;
+
+	@Column(name = "approved_at")
+	private OffsetDateTime approvedAt;
+
+	@Column(name = "start_date")
+	private LocalDate startDate;
+
+	@Column(name = "end_date")
+	private LocalDate endDate;
+
+	@Column(name = "stopped_at")
+	private OffsetDateTime stoppedAt;
+
+	protected Plan() {
+	}
+
+	/** 새로 제출한 계획. 승인 대기로 시작한다. */
+	public Plan(Long userId, String goal, int durationWeeks) {
+		this.userId = userId;
+		this.goal = goal;
+		this.durationWeeks = durationWeeks;
+		this.status = PlanStatus.PENDING;
+	}
+
+	public PlanPhase phase(LocalDate today) {
+		return PlanPhase.of(status, startDate, endDate, today);
+	}
+
+	public Long getId() {
+		return id;
+	}
+
+	public Long getUserId() {
+		return userId;
+	}
+
+	public String getGoal() {
+		return goal;
+	}
+
+	public int getDurationWeeks() {
+		return durationWeeks;
+	}
+
+	public PlanStatus getStatus() {
+		return status;
+	}
+
+	public OffsetDateTime getApprovedAt() {
+		return approvedAt;
+	}
+
+	public LocalDate getStartDate() {
+		return startDate;
+	}
+
+	public LocalDate getEndDate() {
+		return endDate;
+	}
+
+	public OffsetDateTime getStoppedAt() {
+		return stoppedAt;
+	}
+
+}

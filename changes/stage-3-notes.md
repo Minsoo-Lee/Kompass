@@ -1,0 +1,31 @@
+# 3단계 기능 메모
+
+## 3-1 (2026-12-14)
+
+경로 앞부분 `backend/src/main/java/com/kompass/`는 `{main}`, `backend/src/test/java/com/kompass/`는 `{test}`로 줄인다.
+
+### 정한 것
+
+문서와 다르게 만든 것: 없음
+
+문서에 없어 새로 정한 것:
+
+- **할 일 칸 오류 이름:** 목록 안의 칸 오류는 0부터 센 번호를 붙여 `tasks[1]`처럼 적는다(민수 결정, 1단계에서 미룬 항목). Spring 기본 이름이 이 모양이라 따로 바꾸지 않는다. (`{main}/plan/dto/CreatePlanRequest.java`, `{test}/plan/PlanApiTest.java`)
+- **검증 사유 문구:** 할 일 한 칸 "1~30자로 적어 주세요", 할 일 개수 "할 일을 1~3개 적어 주세요", 기간 "4주, 12주, 20주 중에서 골라 주세요"(민수 확인). 목표는 api-spec 예시 그대로다. (`CreatePlanRequest.java`)
+- **보이지 않는 글자:** 목표와 할 일도 실명처럼 막는다. 400 `VALIDATION_ERROR`, 사유 "보이지 않는 글자는 쓸 수 없어요"(민수 결정). 규칙은 `Texts` 한 곳에 두고 실명과 함께 쓴다. 목표와 할 일 가운데의 줄바꿈도 막힌다. (`{main}/global/util/Texts.java`, `{main}/user/dto/UpdateNameRequest.java`)
+- **이모지 허용:** 목표와 할 일에서만 이모지에 쓰이는 잇기 글자(U+200D)와 태그 글자(U+E0020~U+E007F)를 허용한다(민수 결정). 🏃‍♂️, 가족 이모지, 잉글랜드 깃발을 쓰기 위해서다. 실명은 계속 막는다. 이 글자로 시작하는 글(이 글자뿐인 글 포함)은 막는다. (`Texts.java`)
+- **노션 반영:** 위 두 규칙을 노션 API 명세 0장 "기본"에 적었다(2026.12.14). `docs/api-spec.md`는 민수가 갱신한다.
+- **"계획이 있다"의 기준:** 지우지 않은 계획 중 status가 PENDING, REJECTED, APPROVED, REVIEWED인 것이 있으면 409 `PLAN_ALREADY_EXISTS`다(db-design 기준, api-spec 5장과 결과 같음). (`{main}/plan/service/PlanService.java`)
+- **동시 제출:** 사용자 행에 `FOR NO KEY UPDATE`를 걸어 같은 사람의 제출을 차례로 처리한다. 토큰 처리의 `FOR KEY SHARE`는 막지 않고, 이를 테스트로 지킨다. (`{main}/user/repository/UserRepository.java`, `{test}/plan/service/PlanServiceTest.java`)
+- **잠글 사용자가 없을 때:** 토큰 확인 뒤 탈퇴로 지워진 사용자는 401 `UNAUTHORIZED`다. 2단계 탈퇴 동작과 맞췄다. (`PlanService.java`)
+- **phase와 응답 모양:** phase는 `PlanPhase.of` 한 곳, Plan 응답은 `PlanResponseAssembler` 한 곳에서 만든다. dayNumber는 IN_PROGRESS일 때만 주고 시작일이 1일째다. (`{main}/plan/domain/PlanPhase.java`, `{main}/plan/service/PlanResponseAssembler.java`)
+- **기간 값:** `durationWeeks`에 `4.5`나 `"12"`를 보내면 서버가 숫자로 바꿔 받는다. 서버는 그대로 두고, 앱에서 4주, 12주, 20주 버튼으로만 고르게 한다(민수 결정, 3-6).
+
+### 미룬 것
+
+- **기록 일수:** recordedDays는 지금 0이다. 기록을 만드는 4단계에서 채운다. (`PlanResponseAssembler.java`)
+- **복기와 응원글:** review와 cheer는 지금 null이다. 5단계에서 채운다. (`PlanResponseAssembler.java`)
+- **N4 알림(계획 제출):** 6단계에서 붙인다. (`PlanService.java`)
+- **기간 버튼:** 3-6 계획 작성 화면에서 만든다.
+- **글자 수 단위:** UTF-16으로 센다. 🏃‍♂️는 5자다. 2단계에서 미룬 항목과 같고, 민수 결정을 기다린다.
+- **짝이 없는 서로게이트와 미할당 글자:** 보이지 않는 글자 검사를 통과한다. 1단계부터 같은 동작이다. 출시 전 확인 목록에 넣을지 민수 결정을 기다린다.

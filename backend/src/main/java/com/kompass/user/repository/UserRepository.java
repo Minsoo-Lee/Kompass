@@ -28,6 +28,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
 			SELECT id FROM users WHERE id = :id AND deleted_at IS NULL FOR KEY SHARE""")
 	Optional<Long> lockAgainstDelete(@Param("id") Long id);
 
+	/** 이 트랜잭션이 끝날 때까지 같은 사용자의 계획 쓰기를 한 줄로 세운다. 이미 지운 사용자면 비어 있다. */
+	// NO KEY UPDATE끼리는 서로 기다린다. KEY SHARE(토큰 처리)는 기다리게 하지 않는다
+	@Query(nativeQuery = true, value = """
+			SELECT id FROM users WHERE id = :id AND deleted_at IS NULL FOR NO KEY UPDATE""")
+	Optional<Long> lockForPlanWrite(@Param("id") Long id);
+
 	/** 실명 입력 전일 때만 실명과 제출 시각을 넣고 가입 승인 대기로 바꾼다. 바꾼 행 수(0 또는 1)를 돌려준다. */
 	// 일괄 UPDATE는 자동으로 updated_at을 채우지 않아 직접 넣는다
 	@Modifying(clearAutomatically = true, flushAutomatically = true)

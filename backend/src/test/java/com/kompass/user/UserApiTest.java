@@ -182,7 +182,10 @@ class UserApiTest {
 			"{\"realName\":\"김\\n민지\"}", "{\"realName\":\"김\\t민지\"}", "{\"realName\":\"\\u200B\"}",
 			"{\"realName\":\"김\\u200B민지\"}", "{\"realName\":\"\\u3164\"}", "{\"realName\":\"김\\u3164민지\"}",
 			"{\"realName\":\"김\\u115F민지\"}", "{\"realName\":\"김\\u1160민지\"}", "{\"realName\":\"김\\uFFA0민지\"}",
-			"{\"realName\":\"김\\u2028민지\"}", "{\"realName\":\"김\\u2029민지\"}" })
+			"{\"realName\":\"김\\u2028민지\"}", "{\"realName\":\"김\\u2029민지\"}",
+			// 계획 글과 달리 실명에는 ZWJ 이모지와 태그 글자도 받지 않는다
+			"{\"realName\":\"김민지\\uD83C\\uDFC3\\u200D\\u2642\\uFE0F\"}",
+			"{\"realName\":\"김\\uDB40\\uDC67민지\"}" })
 	void 실명에_보이지_않는_글자가_있으면_400이다(String json) throws Exception {
 		long id = user("COACHEE", "NAME_REQUIRED", null);
 
