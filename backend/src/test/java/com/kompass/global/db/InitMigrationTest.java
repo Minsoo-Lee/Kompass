@@ -95,7 +95,7 @@ class InitMigrationTest {
 	@ParameterizedTest
 	@CsvSource(delimiter = '|', value = {
 			"users|role VARCHAR(20), status VARCHAR(20), real_name VARCHAR(20), provider VARCHAR(20), provider_user_id VARCHAR(255), name_created_at TIMESTAMPTZ, approved_at TIMESTAMPTZ, apple_refresh_token TEXT",
-			"plans|user_id BIGINT, goal VARCHAR(100), duration_weeks SMALLINT, status VARCHAR(20), approved_at TIMESTAMPTZ, start_date DATE, end_date DATE, stopped_at TIMESTAMPTZ",
+			"plans|user_id BIGINT, goal VARCHAR(100), duration_weeks SMALLINT, status VARCHAR(20), approved_at TIMESTAMPTZ, start_date DATE, end_date DATE, stopped_at TIMESTAMPTZ, submitted_at TIMESTAMPTZ",
 			"plan_tasks|plan_id BIGINT, position SMALLINT, title VARCHAR(30)",
 			"plan_rejections|plan_id BIGINT, reason VARCHAR(300)",
 			"daily_records|plan_id BIGINT, record_date DATE, comment VARCHAR(300)",
@@ -180,7 +180,7 @@ class InitMigrationTest {
 	@Test
 	void 사용자를_지우면_그_사람의_데이터만_모두_지워진다() {
 		long other = insertUser("KAKAO", "2");
-		long otherPlan = insert("plans", "user_id, goal, duration_weeks, status", other + ", 'g', 4, 'PENDING'");
+		long otherPlan = insert("plans", "user_id, goal, duration_weeks, status, submitted_at", other + ", 'g', 4, 'PENDING', now()");
 
 		jdbc.update("DELETE FROM users WHERE id = ?", user);
 
@@ -312,7 +312,7 @@ class InitMigrationTest {
 	}
 
 	private long insertPlan(long userId) {
-		return insert("plans", "user_id, goal, duration_weeks, status", userId + ", 'g', 4, 'APPROVED'");
+		return insert("plans", "user_id, goal, duration_weeks, status, submitted_at", userId + ", 'g', 4, 'APPROVED', now()");
 	}
 
 	private long insertTask(long planId, int position) {

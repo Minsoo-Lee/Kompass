@@ -53,15 +53,28 @@ public class Plan extends SoftDeleteEntity {
 	@Column(name = "stopped_at")
 	private OffsetDateTime stoppedAt;
 
+	// 마지막으로 제출한 시각. 재제출(3-4)할 때도 새로 채운다
+	@Column(name = "submitted_at", nullable = false)
+	private OffsetDateTime submittedAt;
+
 	protected Plan() {
 	}
 
 	/** 새로 제출한 계획. 승인 대기로 시작한다. */
-	public Plan(Long userId, String goal, int durationWeeks) {
+	public Plan(Long userId, String goal, int durationWeeks, OffsetDateTime submittedAt) {
 		this.userId = userId;
+		this.submittedAt = submittedAt;
 		this.goal = goal;
 		this.durationWeeks = durationWeeks;
 		this.status = PlanStatus.PENDING;
+	}
+
+	/** 승인한다. 승인한 날(now의 날짜, 한국) 다음 날 시작해 주 수 × 7일 동안이다. */
+	public void approve(OffsetDateTime now) {
+		this.status = PlanStatus.APPROVED;
+		this.approvedAt = now;
+		this.startDate = now.toLocalDate().plusDays(1);
+		this.endDate = startDate.plusDays(7L * durationWeeks - 1);
 	}
 
 	public PlanPhase phase(LocalDate today) {
@@ -78,6 +91,10 @@ public class Plan extends SoftDeleteEntity {
 
 	public String getGoal() {
 		return goal;
+	}
+
+	public OffsetDateTime getSubmittedAt() {
+		return submittedAt;
 	}
 
 	public int getDurationWeeks() {

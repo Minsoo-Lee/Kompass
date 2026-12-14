@@ -36,6 +36,7 @@ import com.kompass.global.error.ErrorCode;
 import com.kompass.global.security.LoginUser;
 import com.kompass.plan.domain.PlanPhase;
 import com.kompass.plan.dto.CreatePlanRequest;
+import com.kompass.plan.dto.PendingPlanResponse;
 import com.kompass.plan.dto.PlanResponse;
 import com.kompass.plan.dto.PlanSummaryResponse;
 import com.kompass.plan.repository.PlanRepository;
@@ -44,7 +45,7 @@ import com.kompass.user.domain.UserRole;
 import com.kompass.user.domain.UserStatus;
 import com.kompass.user.repository.UserRepository;
 
-/** 계획 작성과 조회, 계획 응답 만들기를 시험한다. */
+/** 계획 작성과 조회, 승인, 계획 응답 만들기를 시험한다. */
 @IntegrationTest
 class PlanServiceTest {
 
@@ -116,6 +117,8 @@ class PlanServiceTest {
 				.containsEntry("status", "PENDING");
 		assertThat(jdbc.queryForList("SELECT title FROM plan_tasks WHERE plan_id = ? ORDER BY position", String.class,
 				plan.id())).containsExactly("30분 걷기", "물 2L 마시기");
+		assertThat(jdbc.queryForObject("SELECT submitted_at FROM plans WHERE id = ?", OffsetDateTime.class, plan.id()))
+				.isEqualTo(NOW);
 	}
 
 	@ParameterizedTest
@@ -340,6 +343,187 @@ class PlanServiceTest {
 				.extracting("errorCode").isEqualTo(ErrorCode.NOT_FOUND);
 	}
 
+	@Test
+	void 승인_대기_목록은_마지막_제출이_이른_순이고_할_일과_재제출_여부를_준다() {
+		long first = coachee();
+		long second = coachee();
+		long late = plan(first, "PENDING", null);
+		long early = plan(second, "PENDING", null);
+		long sameTimeA = plan(coachee(), "PENDING", null);
+		long sameTimeB = plan(coachee(), "PENDING", null);
+		jdbc.update("UPDATE plans SET submitted_at = '2026-12-07T10:00:00+09:00' WHERE id = ?", late);
+		jdbc.update("UPDATE plans SET submitted_at = '2026-12-06T10:00:00+09:00' WHERE id = ?", early);
+		jdbc.update("UPDATE plans SET submitted_at = '2026-12-08T10:00:00+09:00' WHERE id IN (?, ?)", sameTimeA,
+				sameTimeB);
+		task(late, 2, "물 마시기");
+		task(late, 1, "걷기");
+		long deletedTask = task(late, 3, "지운 할 일");
+		jdbc.update("UPDATE plan_tasks SET deleted_at = now() WHERE id = ?", deletedTask);
+		rejection(late, "더 구체적으로", "2026-12-05T10:00:00+09:00");
+		long deletedRejection = rejection(early, "지운 반려", "2026-12-05T10:00:00+09:00");
+		jdbc.update("UPDATE plan_rejections SET deleted_at = now() WHERE id = ?", deletedRejection);
+
+		List<PendingPlanResponse> pending = service.pending();
+
+		assertThat(pending).extracting(PendingPlanResponse::planId).containsExactly(early, late, sameTimeA, sameTimeB);
+		PendingPlanResponse item = pending.get(1);
+		assertThat(item.userId()).isEqualTo(first);
+		assertThat(item.realName()).isEqualTo("김민지");
+		assertThat(item.goal()).isEqualTo("목표");
+		assertThat(item.durationWeeks()).isEqualTo(4);
+		assertThat(item.tasks()).extracting(PlanResponse.Task::position, PlanResponse.Task::title)
+				.containsExactly(tuple(1, "걷기"), tuple(2, "물 마시기"));
+		assertThat(item.submittedAt()).isEqualTo(OffsetDateTime.parse("2026-12-07T10:00:00+09:00"));
+		assertThat(item.resubmitted()).isTrue();
+		assertThat(pending.get(0).resubmitted()).isFalse();
+		assertThat(pending.get(0).tasks()).isEmpty();
+	}
+
+	@Test
+	void 승인_대기_목록에는_다른_상태와_지운_계획이_없다() {
+		long userId = coachee();
+		for (String status : List.of("REJECTED", "STOPPED", "COMPLETED")) {
+			plan(userId, status, status.equals("REJECTED") ? null : LocalDate.parse("2026-10-01"));
+		}
+		plan(userId, "APPROVED", LocalDate.parse("2026-12-08"));
+		plan(userId, "REVIEWED", LocalDate.parse("2026-10-01"));
+		long deleted = plan(coachee(), "PENDING", null);
+		jdbc.update("UPDATE plans SET deleted_at = now() WHERE id = ?", deleted);
+
+		assertThat(service.pending()).isEmpty();
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "4, 2026-12-23", "12, 2027-02-17", "20, 2027-04-14" })
+	void 승인하면_다음_날_시작하고_주_수만큼_이어진다(int weeks, String endDate) {
+		setNow("2026-11-25T23:59:59.123456+09:00");
+		long planId = plan(coachee(), "PENDING", null);
+		jdbc.update("UPDATE plans SET duration_weeks = ? WHERE id = ?", weeks, planId);
+
+		PlanResponse plan = service.approve(planId);
+
+		assertThat(plan.phase()).isEqualTo(PlanPhase.APPROVED);
+		assertThat(plan.startDate()).isEqualTo(LocalDate.parse("2026-11-26"));
+		assertThat(plan.endDate()).isEqualTo(LocalDate.parse(endDate));
+		assertThat(jdbc.queryForMap("SELECT status, start_date, end_date FROM plans WHERE id = ?", planId))
+				.containsEntry("status", "APPROVED")
+				.containsEntry("start_date", java.sql.Date.valueOf("2026-11-26"))
+				.containsEntry("end_date", java.sql.Date.valueOf(endDate));
+		assertThat(jdbc.queryForObject("SELECT approved_at FROM plans WHERE id = ?", OffsetDateTime.class, planId))
+				.isEqualTo(OffsetDateTime.parse("2026-11-25T23:59:59.123456+09:00"));
+	}
+
+	@Test
+	void 자정_직후에_승인하면_그날_다음_날_시작한다() {
+		// 한국 11월 26일 0시 30분은 UTC로 11월 25일이다. 한국 날짜 기준이어야 한다
+		setNow("2026-11-26T00:30:00+09:00");
+		long planId = plan(coachee(), "PENDING", null);
+
+		assertThat(service.approve(planId).startDate()).isEqualTo(LocalDate.parse("2026-11-27"));
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "REJECTED", "APPROVED", "STOPPED", "REVIEWED", "COMPLETED" })
+	void 승인_대기가_아니면_PLAN_NOT_PENDING이고_그대로다(String status) {
+		LocalDate start = status.equals("REJECTED") ? null : LocalDate.parse("2026-11-01");
+		long planId = plan(coachee(), status, start);
+
+		assertThatThrownBy(() -> service.approve(planId))
+				.isInstanceOf(BusinessException.class)
+				.extracting("errorCode").isEqualTo(ErrorCode.PLAN_NOT_PENDING);
+		assertThat(jdbc.queryForObject("SELECT status FROM plans WHERE id = ?", String.class, planId))
+				.isEqualTo(status);
+	}
+
+	@Test
+	void 없거나_지운_계획을_승인하면_NOT_FOUND다() {
+		long planId = plan(coachee(), "PENDING", null);
+		jdbc.update("UPDATE plans SET deleted_at = now() WHERE id = ?", planId);
+
+		assertThatThrownBy(() -> service.approve(planId))
+				.extracting("errorCode").isEqualTo(ErrorCode.NOT_FOUND);
+		assertThatThrownBy(() -> service.approve(planId + 1000))
+				.extracting("errorCode").isEqualTo(ErrorCode.NOT_FOUND);
+		assertThat(jdbc.queryForObject("SELECT status FROM plans WHERE id = ?", String.class, planId))
+				.isEqualTo("PENDING");
+	}
+
+	@Test
+	void 같은_계획을_동시에_승인하면_하나만_된다() throws Exception {
+		long planId = plan(coachee(), "PENDING", null);
+		int threads = 4;
+		CyclicBarrier barrier = new CyclicBarrier(threads);
+		ExecutorService executor = Executors.newFixedThreadPool(threads);
+		try {
+			List<Future<ErrorCode>> results = new ArrayList<>();
+			for (int i = 0; i < threads; i++) {
+				results.add(executor.submit((Callable<ErrorCode>) () -> {
+					barrier.await(10, TimeUnit.SECONDS);
+					try {
+						service.approve(planId);
+						return null;
+					}
+					catch (BusinessException e) {
+						return e.getErrorCode();
+					}
+				}));
+			}
+			List<ErrorCode> codes = new ArrayList<>();
+			for (Future<ErrorCode> result : results) {
+				codes.add(result.get(30, TimeUnit.SECONDS));
+			}
+			assertThat(codes).containsOnlyOnce((ErrorCode) null);
+			assertThat(codes).filteredOn(code -> code != null).containsOnly(ErrorCode.PLAN_NOT_PENDING);
+		}
+		finally {
+			executor.shutdownNow();
+		}
+	}
+
+	@Test
+	void 승인_잠금은_다른_사람이_계획을_잡고_있으면_기다렸다가_바뀐_상태를_본다() throws Exception {
+		long planId = plan(coachee(), "PENDING", null);
+		CountDownLatch locked = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		ExecutorService executor = Executors.newSingleThreadExecutor();
+		try {
+			// 반려나 재제출처럼 다른 트랜잭션이 계획 행을 잡고 상태를 바꾸는 중
+			Future<?> holder = executor.submit(() -> transaction.executeWithoutResult(status -> {
+				planRepository.lockById(planId).orElseThrow();
+				jdbc.update("UPDATE plans SET status = 'REJECTED' WHERE id = ?", planId);
+				locked.countDown();
+				await(release);
+			}));
+			assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+			ExecutorService approver = Executors.newSingleThreadExecutor();
+			try {
+				Future<ErrorCode> approving = approver.submit(() -> {
+					try {
+						service.approve(planId);
+						return null;
+					}
+					catch (BusinessException e) {
+						return e.getErrorCode();
+					}
+				});
+				Thread.sleep(300);
+				assertThat(approving).isNotDone();
+				release.countDown();
+				holder.get(10, TimeUnit.SECONDS);
+				assertThat(approving.get(10, TimeUnit.SECONDS)).isEqualTo(ErrorCode.PLAN_NOT_PENDING);
+			}
+			finally {
+				approver.shutdownNow();
+			}
+		}
+		finally {
+			release.countDown();
+			executor.shutdownNow();
+		}
+		assertThat(jdbc.queryForObject("SELECT status FROM plans WHERE id = ?", String.class, planId))
+				.isEqualTo("REJECTED");
+	}
+
 	private static void await(CountDownLatch latch) {
 		try {
 			latch.await(10, TimeUnit.SECONDS);
@@ -372,10 +556,16 @@ class PlanServiceTest {
 	private long plan(long userId, String status, LocalDate startDate) {
 		return jdbc.queryForObject("""
 				INSERT INTO plans (user_id, goal, duration_weeks, status, approved_at, start_date, end_date,
-				    created_at, updated_at)
-				VALUES (?, '목표', 4, ?, ?, ?, ?, now(), now()) RETURNING id""", Long.class, userId, status,
+				    created_at, updated_at, submitted_at)
+				VALUES (?, '목표', 4, ?, ?, ?, ?, now(), now(), now()) RETURNING id""", Long.class, userId, status,
 				startDate == null ? null : startDate.minusDays(1).atTime(19, 0).atOffset(ZoneOffset.ofHours(9)),
 				startDate, startDate == null ? null : startDate.plusDays(27));
+	}
+
+	private long task(long planId, int position, String title) {
+		return jdbc.queryForObject("""
+				INSERT INTO plan_tasks (plan_id, position, title, created_at, updated_at)
+				VALUES (?, ?, ?, now(), now()) RETURNING id""", Long.class, planId, position, title);
 	}
 
 	private long rejection(long planId, String reason, String createdAt) {

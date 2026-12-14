@@ -32,7 +32,7 @@ import com.kompass.global.error.ErrorCode;
 import com.kompass.global.security.AccessTokenProvider;
 import com.kompass.support.IntegrationTest;
 
-/** 계획 작성과 조회 API를 실제 토큰으로 시험한다. */
+/** 계획 작성, 조회, 승인 API를 실제 토큰으로 시험한다. */
 @IntegrationTest
 class PlanApiTest {
 
@@ -368,6 +368,99 @@ class PlanApiTest {
 		expectError(mockMvc.perform(get(path)), ErrorCode.UNAUTHORIZED);
 	}
 
+	@Test
+	void 코치는_승인_대기_목록을_오래_기다린_순으로_본다() throws Exception {
+		long owner = user("COACHEE", "ACTIVE");
+		long late = plan(owner, "PENDING", null, "2026-11-24T09:00:00+09:00");
+		long early = plan(user("COACHEE", "ACTIVE"), "PENDING", null, "2026-11-23T09:00:00+09:00");
+		plan(user("COACHEE", "ACTIVE"), "APPROVED", "2026-11-25", "2026-11-20T09:00:00+09:00");
+		jdbc.update("INSERT INTO plan_tasks (plan_id, position, title, created_at, updated_at) "
+				+ "VALUES (?, 1, '30분 걷기', now(), now())", late);
+		jdbc.update("INSERT INTO plan_rejections (plan_id, reason, created_at, updated_at) "
+				+ "VALUES (?, '다시', now(), now())", late);
+
+		read(user("COACH", "ACTIVE"), "/api/coach/plans/pending")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[*].planId", contains((int) early, (int) late)))
+				.andExpect(jsonPath("$[0].resubmitted").value(false))
+				.andExpect(jsonPath("$[0].tasks", hasSize(0)))
+				.andExpect(jsonPath("$[1].planId").value(late))
+				.andExpect(jsonPath("$[1].userId").value(owner))
+				.andExpect(jsonPath("$[1].realName").value("김민지"))
+				.andExpect(jsonPath("$[1].goal").value("목표"))
+				.andExpect(jsonPath("$[1].durationWeeks").value(4))
+				.andExpect(jsonPath("$[1].tasks[0].id").isNumber())
+				.andExpect(jsonPath("$[1].tasks[0].position").value(1))
+				.andExpect(jsonPath("$[1].tasks[0].title").value("30분 걷기"))
+				.andExpect(jsonPath("$[1].submittedAt").value("2026-11-24T09:00:00+09:00"))
+				.andExpect(jsonPath("$[1].resubmitted").value(true));
+	}
+
+	@Test
+	void 승인_대기가_없으면_빈_목록이다() throws Exception {
+		read(user("COACH", "ACTIVE"), "/api/coach/plans/pending")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$", hasSize(0)));
+	}
+
+	@Test
+	void 피코칭자가_승인_대기_목록을_부르면_403_FORBIDDEN이다() throws Exception {
+		expectError(read(user("COACHEE", "ACTIVE"), "/api/coach/plans/pending"), ErrorCode.FORBIDDEN);
+	}
+
+	@Test
+	void 코치가_승인하면_다음_날_시작하는_계획을_준다() throws Exception {
+		Mockito.when(clock.instant()).thenReturn(Instant.parse("2026-11-25T12:00:00Z"));
+		long planId = plan(user("COACHEE", "ACTIVE"), "PENDING", null, "2026-11-24T09:00:00+09:00");
+
+		approve(user("COACH", "ACTIVE"), planId)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(planId))
+				.andExpect(jsonPath("$.phase").value("APPROVED"))
+				.andExpect(jsonPath("$.startDate").value("2026-11-26"))
+				.andExpect(jsonPath("$.endDate").value("2026-12-23"))
+				.andExpect(jsonPath("$.dayNumber").doesNotExist());
+		assertThat(jdbc.queryForObject("SELECT approved_at FROM plans WHERE id = ?", OffsetDateTime.class, planId))
+				.isEqualTo(OffsetDateTime.parse("2026-11-25T21:00:00+09:00"));
+	}
+
+	@Test
+	void 승인_대기가_아닌_계획을_승인하면_409_PLAN_NOT_PENDING이다() throws Exception {
+		long planId = plan(user("COACHEE", "ACTIVE"), "APPROVED", "2026-11-25", "2026-11-20T09:00:00+09:00");
+
+		expectError(approve(user("COACH", "ACTIVE"), planId), ErrorCode.PLAN_NOT_PENDING);
+	}
+
+	@Test
+	void 없거나_지운_계획을_승인하면_404_NOT_FOUND다() throws Exception {
+		long planId = plan(user("COACHEE", "ACTIVE"), "PENDING", null, "2026-11-24T09:00:00+09:00");
+		jdbc.update("UPDATE plans SET deleted_at = now() WHERE id = ?", planId);
+		long coach = user("COACH", "ACTIVE");
+
+		expectError(approve(coach, planId), ErrorCode.NOT_FOUND);
+		expectError(approve(coach, planId + 1000), ErrorCode.NOT_FOUND);
+	}
+
+	@Test
+	void 피코칭자가_승인하면_403_FORBIDDEN이고_그대로다() throws Exception {
+		long me = user("COACHEE", "ACTIVE");
+		long planId = plan(me, "PENDING", null, "2026-11-24T09:00:00+09:00");
+
+		expectError(approve(me, planId), ErrorCode.FORBIDDEN);
+		assertThat(jdbc.queryForObject("SELECT status FROM plans WHERE id = ?", String.class, planId))
+				.isEqualTo("PENDING");
+	}
+
+	@Test
+	void 토큰_없이_승인하면_401이다() throws Exception {
+		expectError(mockMvc.perform(post("/api/coach/plans/1/approve")), ErrorCode.UNAUTHORIZED);
+	}
+
+	private ResultActions approve(long userId, long planId) throws Exception {
+		return mockMvc.perform(post("/api/coach/plans/" + planId + "/approve")
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessTokenProvider.issue(userId)));
+	}
+
 	private ResultActions read(long userId, String path) throws Exception {
 		return mockMvc.perform(get(path)
 				.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessTokenProvider.issue(userId)));
@@ -379,10 +472,10 @@ class PlanApiTest {
 		OffsetDateTime at = OffsetDateTime.parse(createdAt);
 		return jdbc.queryForObject("""
 				INSERT INTO plans (user_id, goal, duration_weeks, status, approved_at, start_date, end_date,
-				    created_at, updated_at)
-				VALUES (?, '목표', 4, ?, ?, ?, ?, ?, ?) RETURNING id""", Long.class, userId, status,
+				    created_at, updated_at, submitted_at)
+				VALUES (?, '목표', 4, ?, ?, ?, ?, ?, ?, ?) RETURNING id""", Long.class, userId, status,
 				start == null ? null : start.minusDays(1).atTime(19, 0).atOffset(at.getOffset()),
-				start, start == null ? null : start.plusDays(27), at, at);
+				start, start == null ? null : start.plusDays(27), at, at, at);
 	}
 
 	private ResultActions create(long userId, String json) throws Exception {

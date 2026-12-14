@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.kompass.global.security.LoginUser;
 import com.kompass.plan.dto.CreatePlanRequest;
 import com.kompass.plan.dto.CurrentPlanResponse;
+import com.kompass.plan.dto.PendingPlanResponse;
 import com.kompass.plan.dto.PlanResponse;
 import com.kompass.plan.dto.PlanSummaryResponse;
 import com.kompass.plan.service.PlanService;
@@ -49,6 +50,16 @@ class PlanController {
 	@GetMapping("/api/plans/{planId}")
 	PlanResponse get(@AuthenticationPrincipal LoginUser user, @PathVariable Long planId) {
 		return planService.get(user, planId);
+	}
+
+	@GetMapping("/api/coach/plans/pending")
+	List<PendingPlanResponse> pending() {
+		return planService.pending();
+	}
+
+	@PostMapping("/api/coach/plans/{planId}/approve")
+	PlanResponse approve(@PathVariable Long planId) {
+		return planService.approve(planId);
 	}
 
 }

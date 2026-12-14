@@ -1,5 +1,6 @@
 package com.kompass.plan.repository;
 
+import java.util.Collection;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -10,5 +11,7 @@ import com.kompass.plan.domain.PlanTask;
 public interface PlanTaskRepository extends JpaRepository<PlanTask, Long> {
 
 	List<PlanTask> findByPlanIdAndDeletedAtIsNullOrderByPositionAsc(Long planId);
+
+	List<PlanTask> findByPlanIdInAndDeletedAtIsNullOrderByPositionAsc(Collection<Long> planIds);
 
 }

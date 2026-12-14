@@ -1,6 +1,13 @@
 package com.kompass.plan.service;
 
+import java.time.Clock;
+import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import org.springframework.stereotype.Service;
@@ -14,14 +21,17 @@ import com.kompass.plan.domain.PlanTask;
 import com.kompass.global.security.LoginUser;
 import com.kompass.plan.dto.CreatePlanRequest;
 import com.kompass.plan.dto.CurrentPlanResponse;
+import com.kompass.plan.dto.PendingPlanResponse;
 import com.kompass.plan.dto.PlanResponse;
 import com.kompass.plan.dto.PlanSummaryResponse;
+import com.kompass.plan.repository.PlanRejectionRepository;
 import com.kompass.plan.repository.PlanRepository;
 import com.kompass.plan.repository.PlanTaskRepository;
+import com.kompass.user.domain.User;
 import com.kompass.user.domain.UserRole;
 import com.kompass.user.repository.UserRepository;
 
-/** 피코칭자의 계획 작성과 조회. */
+/** 피코칭자의 계획 작성과 조회, 코치의 계획 승인. */
 @Service
 public class PlanService {
 
@@ -31,14 +41,20 @@ public class PlanService {
 
 	private final PlanTaskRepository planTaskRepository;
 
+	private final PlanRejectionRepository planRejectionRepository;
+
 	private final PlanResponseAssembler assembler;
 
+	private final Clock clock;
+
 	PlanService(UserRepository userRepository, PlanRepository planRepository, PlanTaskRepository planTaskRepository,
-			PlanResponseAssembler assembler) {
+			PlanRejectionRepository planRejectionRepository, PlanResponseAssembler assembler, Clock clock) {
+		this.planRejectionRepository = planRejectionRepository;
 		this.userRepository = userRepository;
 		this.planRepository = planRepository;
 		this.planTaskRepository = planTaskRepository;
 		this.assembler = assembler;
+		this.clock = clock;
 	}
 
 	/** 승인 대기 계획을 만든다. 끝나지 않은 계획이 있으면 만들지 않는다. */
@@ -50,7 +66,8 @@ public class PlanService {
 		if (planRepository.existsByUserIdAndStatusInAndDeletedAtIsNull(userId, PlanStatus.UNFINISHED)) {
 			throw new BusinessException(ErrorCode.PLAN_ALREADY_EXISTS);
 		}
-		Plan plan = planRepository.save(new Plan(userId, request.goal(), request.durationWeeks()));
+		Plan plan = planRepository.save(new Plan(userId, request.goal(), request.durationWeeks(),
+				OffsetDateTime.now(clock).truncatedTo(ChronoUnit.MICROS)));
 		List<String> titles = request.tasks();
 		// 적은 순서가 position이다 (1부터)
 		planTaskRepository.saveAll(IntStream.range(0, titles.size())
@@ -86,6 +103,43 @@ public class PlanService {
 				.filter(plan -> user.role() == UserRole.COACH || plan.getUserId().equals(user.id()))
 				.map(assembler::assemble)
 				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+	}
+
+	/** 코치의 승인 대기 목록. 오래 기다린(마지막 제출이 이른) 순이다. 계획 수와 상관없이 쿼리 네 번이다. */
+	@Transactional(readOnly = true)
+	public List<PendingPlanResponse> pending() {
+		List<Plan> plans = planRepository.findByStatusAndDeletedAtIsNullOrderBySubmittedAtAscIdAsc(PlanStatus.PENDING);
+		if (plans.isEmpty()) {
+			return List.of();
+		}
+		List<Long> planIds = plans.stream().map(Plan::getId).toList();
+		Map<Long, List<PlanResponse.Task>> tasks = planTaskRepository
+				.findByPlanIdInAndDeletedAtIsNullOrderByPositionAsc(planIds).stream()
+				.collect(Collectors.groupingBy(PlanTask::getPlanId, Collectors.mapping(
+						task -> new PlanResponse.Task(task.getId(), task.getPosition(), task.getTitle()),
+						Collectors.toList())));
+		Set<Long> rejected = planRejectionRepository.findRejectedPlanIds(planIds);
+		Map<Long, User> users = userRepository.findAllById(plans.stream().map(Plan::getUserId).distinct().toList())
+				.stream().collect(Collectors.toMap(User::getId, Function.identity()));
+		return plans.stream()
+				.map(plan -> new PendingPlanResponse(plan.getId(), plan.getUserId(),
+						users.get(plan.getUserId()).getRealName(), plan.getGoal(), plan.getDurationWeeks(),
+						tasks.getOrDefault(plan.getId(), List.of()), plan.getSubmittedAt(),
+						rejected.contains(plan.getId())))
+				.toList();
+	}
+
+	/** 코치가 승인 대기 계획을 승인한다. 다음 날 시작한다. */
+	// TODO(6단계): 커밋 뒤 피코칭자에게 N3(계획 승인)를 보낸다
+	@Transactional
+	public PlanResponse approve(Long planId) {
+		// 계획 행을 잡아 같은 계획의 승인, 반려, 재제출이 겹치면 앞의 것이 끝난 상태를 보고 판단한다
+		Plan plan = planRepository.lockById(planId).orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+		if (plan.getStatus() != PlanStatus.PENDING) {
+			throw new BusinessException(ErrorCode.PLAN_NOT_PENDING);
+		}
+		plan.approve(OffsetDateTime.now(clock).truncatedTo(ChronoUnit.MICROS));
+		return assembler.assemble(plan);
 	}
 
 }

@@ -49,3 +49,23 @@
 - **오늘 기록 여부:** `todayRecorded`는 지금 늘 false다. 기록을 만드는 4단계에서 채운다. (`PlanService.java`)
 - **목록의 기록 일수 쿼리:** 지난 계획 목록은 계획마다 recordedDays를 따로 센다. 4단계에서 기록 일수를 채우면 계획 수만큼 쿼리가 늘어난다. 지난 계획이 적어 지금은 그대로 둔다. (`PlanResponseAssembler.java`)
 - **지난 계획 화면:** 이 API를 쓰는 앱 화면은 5단계에서 만든다.
+
+## 3-3 (2026-12-14)
+
+### 정한 것
+
+문서와 다르게 만든 것: 없음
+
+문서에 없어 새로 정한 것:
+
+- **제출 시각 칸 추가:** api-spec 6장의 `submittedAt`(마지막으로 제출한 시각)을 담을 칸이 db-design에 없어 `plans.submitted_at TIMESTAMPTZ NOT NULL`을 추가했다(민수 결정). 재제출은 같은 행을 고치므로 `created_at`으로는 알 수 없다. 작성할 때 채우고, 이미 있던 행은 `created_at`으로 채웠다. 노션 db-design 반영은 민수가 한다. (`backend/src/main/resources/db/migration/V3__plans_submitted_at.sql`, `{main}/plan/domain/Plan.java`, `{test}/global/db/InitMigrationTest.java`)
+- **대기 목록 순서:** `submitted_at` 오름차순, 같으면 id 오름차순. 계획 수와 상관없이 쿼리 4번(계획, 할 일, 반려 여부, 사용자)으로 만든다. (`{main}/plan/service/PlanService.java`, `{main}/plan/dto/PendingPlanResponse.java`)
+- **resubmitted 기준:** 지우지 않은 `plan_rejections` 행이 하나라도 있으면 true다(민수 결정). (`{main}/plan/repository/PlanRejectionRepository.java`)
+- **승인한 날:** `OffsetDateTime.now(clock)`의 날짜(한국)를 쓴다. 한국 시각 0시 30분 승인도 테스트로 확인했다. (`Plan.java`, `{test}/plan/service/PlanServiceTest.java`)
+- **승인 잠금:** 계획 행을 `FOR NO KEY UPDATE`로 잡고 상태를 확인한다. 동시 승인은 하나만 성공한다. 지운 계획은 404다(3-2 규칙). (`{main}/plan/repository/PlanRepository.java`)
+
+### 미룬 것
+
+- **재제출 때 제출 시각:** 3-4 재제출에서 `submitted_at`을 다시 채운다. 반려와 재제출도 `PlanRepository.lockById`로 같은 계획 행을 잡아야 하고, 사용자 행도 잡으면 사용자 다음 계획 순서로 잡는다. (`PlanService.java`)
+- **N3 알림(계획 승인):** 6단계에서 붙인다. (`PlanService.java`)
+- **대기 목록 앱 화면:** 3-7에서 만든다.
