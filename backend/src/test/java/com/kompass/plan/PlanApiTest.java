@@ -33,7 +33,7 @@ import com.kompass.global.error.ErrorCode;
 import com.kompass.global.security.AccessTokenProvider;
 import com.kompass.support.IntegrationTest;
 
-/** 계획 작성, 조회, 승인, 반려, 재제출 API를 실제 토큰으로 시험한다. */
+/** 계획 작성, 조회, 승인, 반려, 재제출, 중단 API를 실제 토큰으로 시험한다. */
 @IntegrationTest
 class PlanApiTest {
 
@@ -664,6 +664,79 @@ class PlanApiTest {
 		long planId = plan(user("COACHEE", "ACTIVE"), "REJECTED", null, "2026-11-23T09:00:00+09:00");
 
 		expectError(resubmit(user("COACH", "ACTIVE"), planId, VALID), ErrorCode.FORBIDDEN);
+	}
+
+	// 지금은 11월 24일. 4주 계획이 11월 24일에 시작하면 오늘이 첫날이다
+	@Test
+	void 진행_중인_계획을_중단하면_STOPPED와_중단_시각을_준다() throws Exception {
+		long me = user("COACHEE", "ACTIVE");
+		long planId = plan(me, "APPROVED", "2026-11-24", "2026-11-20T09:00:00+09:00");
+
+		stop(me, planId)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(planId))
+				.andExpect(jsonPath("$.phase").value("STOPPED"))
+				.andExpect(jsonPath("$.dayNumber").isEmpty())
+				.andExpect(jsonPath("$.stoppedAt").value("2026-11-24T09:30:00+09:00"));
+		assertThat(jdbc.queryForObject("SELECT status FROM plans WHERE id = ?", String.class, planId))
+				.isEqualTo("STOPPED");
+	}
+
+	@Test
+	void 종료일_당일도_중단할_수_있다() throws Exception {
+		long me = user("COACHEE", "ACTIVE");
+		long planId = plan(me, "APPROVED", "2026-10-28", "2026-10-20T09:00:00+09:00");
+
+		stop(me, planId).andExpect(status().isOk()).andExpect(jsonPath("$.phase").value("STOPPED"));
+	}
+
+	@Test
+	void 중단한_뒤에는_새_계획을_쓸_수_있다() throws Exception {
+		long me = user("COACHEE", "ACTIVE");
+		long planId = plan(me, "APPROVED", "2026-11-20", "2026-11-10T09:00:00+09:00");
+		stop(me, planId).andExpect(status().isOk());
+
+		create(me, VALID).andExpect(status().isCreated());
+	}
+
+	// 내일 시작(승인됨), 종료 다음 날(복기 대기), 승인 대기, 반려
+	@ParameterizedTest
+	@CsvSource({ "APPROVED,2026-11-25", "APPROVED,2026-10-27", "PENDING,", "REJECTED," })
+	void 진행_중이_아닌_계획을_중단하면_409_PLAN_NOT_STOPPABLE이다(String status, String startDate) throws Exception {
+		long me = user("COACHEE", "ACTIVE");
+		long planId = plan(me, status, startDate, "2026-10-20T09:00:00+09:00");
+
+		expectError(stop(me, planId), ErrorCode.PLAN_NOT_STOPPABLE);
+		assertThat(jdbc.queryForObject("SELECT status FROM plans WHERE id = ?", String.class, planId))
+				.isEqualTo(status);
+	}
+
+	@Test
+	void 남의_계획이나_없거나_지운_계획을_중단하면_404_NOT_FOUND다() throws Exception {
+		long me = user("COACHEE", "ACTIVE");
+		long others = plan(user("COACHEE", "ACTIVE"), "APPROVED", "2026-11-20", "2026-11-10T09:00:00+09:00");
+		long deleted = plan(me, "APPROVED", "2026-11-20", "2026-11-10T09:00:00+09:00");
+		jdbc.update("UPDATE plans SET deleted_at = now() WHERE id = ?", deleted);
+
+		expectError(stop(me, others), ErrorCode.NOT_FOUND);
+		expectError(stop(me, deleted), ErrorCode.NOT_FOUND);
+		expectError(stop(me, others + 1000), ErrorCode.NOT_FOUND);
+		assertThat(jdbc.queryForObject("SELECT status FROM plans WHERE id = ?", String.class, others))
+				.isEqualTo("APPROVED");
+	}
+
+	@Test
+	void 코치가_중단하면_403_FORBIDDEN이고_그대로다() throws Exception {
+		long planId = plan(user("COACHEE", "ACTIVE"), "APPROVED", "2026-11-20", "2026-11-10T09:00:00+09:00");
+
+		expectError(stop(user("COACH", "ACTIVE"), planId), ErrorCode.FORBIDDEN);
+		assertThat(jdbc.queryForObject("SELECT status FROM plans WHERE id = ?", String.class, planId))
+				.isEqualTo("APPROVED");
+	}
+
+	private ResultActions stop(long userId, long planId) throws Exception {
+		return mockMvc.perform(post("/api/plans/" + planId + "/stop")
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessTokenProvider.issue(userId)));
 	}
 
 	private void expectRejectReasonError(String json) throws Exception {

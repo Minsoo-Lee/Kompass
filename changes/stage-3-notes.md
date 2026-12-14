@@ -90,3 +90,23 @@
 - **N3(계획 반려), N4(재제출) 알림:** 6단계에서 붙인다. (`PlanService.java`)
 - **PENDING일 때 예전 반려 사유 표시:** 앱 화면에서 보여 줄지 3-6, 3-7에서 정한다.
 - **동시 반려와 재제출:** 같은 행 잠금을 쓰는 것만 확인했고 실제로 겹치게 돌리는 테스트는 없다. 승인의 동시성 테스트만 있다. (`{test}/plan/service/PlanServiceTest.java`)
+
+## 3-5 (2026-12-14)
+
+### 정한 것
+
+문서와 다르게 만든 것: 없음
+
+문서에 없어 새로 정한 것:
+
+- **요청 본문:** 없다(명세대로). 응답은 200 Plan(phase STOPPED)이다. (`{main}/plan/controller/PlanController.java`)
+- **잠금:** `PlanRepository.lockById`로 계획 행만 잡는다. 새 계획을 만들지 않으므로 사용자 행은 잡지 않는다(3-4 재제출과 같음). (`{main}/plan/service/PlanService.java`)
+- **남의 계획, 지운 계획, 없는 계획:** 404 `NOT_FOUND`다(3-2 규칙). (`PlanService.java`)
+- **중단할 수 있는 때:** phase가 IN_PROGRESS일 때만이다. 시작일 당일과 종료일 당일도 포함한다. 나머지 phase는 모두 409 `PLAN_NOT_STOPPABLE`이다. phase는 기존 `plan.phase(today)` 한 곳으로 판단한다. (`PlanService.java`, `{main}/plan/domain/Plan.java`)
+- **중단 시각:** `OffsetDateTime.now(clock)`을 한 번 구해 phase 판단과 `stopped_at`에 함께 쓴다. (`PlanService.java`)
+- **중단한 계획의 dayNumber:** null이다. api-spec에 "진행 중일 때만 값"이라고 적혀 있다. (`{main}/plan/service/PlanResponseAssembler.java`)
+
+### 미룬 것
+
+- **동시 중단:** 같은 `lockById`를 쓰는 것만 확인했다. 실제로 겹치게 돌리는 테스트는 없다. (`{test}/plan/service/PlanServiceTest.java`)
+- **중단 확인 화면:** "한 번 더 확인"은 3-6 앱 홈에서 만든다.

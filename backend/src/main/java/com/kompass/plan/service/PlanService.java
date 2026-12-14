@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.kompass.global.error.BusinessException;
 import com.kompass.global.error.ErrorCode;
 import com.kompass.plan.domain.Plan;
+import com.kompass.plan.domain.PlanPhase;
 import com.kompass.plan.domain.PlanRejection;
 import com.kompass.plan.domain.PlanStatus;
 import com.kompass.plan.domain.PlanTask;
@@ -33,7 +34,7 @@ import com.kompass.user.domain.User;
 import com.kompass.user.domain.UserRole;
 import com.kompass.user.repository.UserRepository;
 
-/** 피코칭자의 계획 작성과 조회, 코치의 계획 승인. */
+/** 피코칭자의 계획 작성, 조회, 재제출, 중단과 코치의 계획 승인, 반려. */
 @Service
 public class PlanService {
 
@@ -177,6 +178,20 @@ public class PlanService {
 		planTaskRepository.saveAll(IntStream.range(0, titles.size())
 				.mapToObj(i -> new PlanTask(planId, i + 1, titles.get(i)))
 				.toList());
+		return assembler.assemble(plan);
+	}
+
+	/** 피코칭자가 진행 중인 자기 계획을 중단한다. 승인됨(내일 시작)이나 복기 대기는 중단할 수 없다. */
+	@Transactional
+	public PlanResponse stop(Long userId, Long planId) {
+		Plan plan = planRepository.lockById(planId)
+				.filter(found -> found.getUserId().equals(userId))
+				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+		OffsetDateTime now = OffsetDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+		if (plan.phase(now.toLocalDate()) != PlanPhase.IN_PROGRESS) {
+			throw new BusinessException(ErrorCode.PLAN_NOT_STOPPABLE);
+		}
+		plan.stop(now);
 		return assembler.assemble(plan);
 	}
 

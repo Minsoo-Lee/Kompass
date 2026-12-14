@@ -610,6 +610,63 @@ class PlanServiceTest {
 				.isEqualTo(1);
 	}
 
+	// 4주 계획: 11월 26일 시작, 12월 23일 종료. 시작일 당일과 종료일 당일도 진행 중이다
+	@ParameterizedTest
+	@CsvSource({ "2026-11-26T00:00:00+09:00", "2026-12-07T21:30:00.123456+09:00", "2026-12-23T23:59:59+09:00" })
+	void 진행_중이면_중단되고_중단_시각이_남는다(String now) {
+		setNow(now);
+		long userId = coachee();
+		long planId = plan(userId, "APPROVED", LocalDate.parse("2026-11-26"));
+
+		PlanResponse plan = service.stop(userId, planId);
+
+		assertThat(plan.phase()).isEqualTo(PlanPhase.STOPPED);
+		assertThat(plan.stoppedAt()).isEqualTo(OffsetDateTime.parse(now));
+		assertThat(plan.dayNumber()).isNull();
+		assertThat(jdbc.queryForObject("SELECT status FROM plans WHERE id = ?", String.class, planId))
+				.isEqualTo("STOPPED");
+		assertThat(jdbc.queryForObject("SELECT stopped_at FROM plans WHERE id = ?", OffsetDateTime.class, planId))
+				.isEqualTo(OffsetDateTime.parse(now));
+	}
+
+	@Test
+	void 중단하면_새_계획을_쓸_수_있다() {
+		long userId = coachee();
+		long planId = plan(userId, "APPROVED", LocalDate.parse("2026-11-26"));
+		service.stop(userId, planId);
+
+		assertThat(service.create(userId, request()).phase()).isEqualTo(PlanPhase.PENDING);
+	}
+
+	// 시작 전날(내일 시작), 종료 다음 날(복기 대기), 진행 중이 아닌 상태
+	@ParameterizedTest
+	@CsvSource({ "APPROVED,2026-12-08", "APPROVED,2026-11-09", "PENDING,", "REJECTED,", "STOPPED,2026-11-26",
+			"REVIEWED,2026-11-01", "COMPLETED,2026-11-01" })
+	void 진행_중이_아니면_PLAN_NOT_STOPPABLE이고_그대로다(String status, LocalDate startDate) {
+		long userId = coachee();
+		long planId = plan(userId, status, startDate);
+
+		assertThatThrownBy(() -> service.stop(userId, planId))
+				.extracting("errorCode").isEqualTo(ErrorCode.PLAN_NOT_STOPPABLE);
+		assertThat(jdbc.queryForMap("SELECT status, stopped_at FROM plans WHERE id = ?", planId))
+				.containsEntry("status", status)
+				.containsEntry("stopped_at", null);
+	}
+
+	@Test
+	void 남의_계획이나_없거나_지운_계획을_중단하면_NOT_FOUND이고_그대로다() {
+		long me = coachee();
+		long others = plan(coachee(), "APPROVED", LocalDate.parse("2026-11-26"));
+		long deleted = plan(me, "APPROVED", LocalDate.parse("2026-11-26"));
+		jdbc.update("UPDATE plans SET deleted_at = now() WHERE id = ?", deleted);
+
+		for (long planId : new long[] { others, deleted, others + 1000 }) {
+			assertThatThrownBy(() -> service.stop(me, planId))
+					.extracting("errorCode").isEqualTo(ErrorCode.NOT_FOUND);
+		}
+		assertThat(jdbc.queryForList("SELECT status FROM plans", String.class)).containsOnly("APPROVED");
+	}
+
 	private static void await(CountDownLatch latch) {
 		try {
 			latch.await(10, TimeUnit.SECONDS);

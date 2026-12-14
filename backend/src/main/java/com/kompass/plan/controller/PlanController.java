@@ -60,6 +60,11 @@ class PlanController {
 		return planService.resubmit(user.id(), planId, request);
 	}
 
+	@PostMapping("/api/plans/{planId}/stop")
+	PlanResponse stop(@AuthenticationPrincipal LoginUser user, @PathVariable Long planId) {
+		return planService.stop(user.id(), planId);
+	}
+
 	@GetMapping("/api/coach/plans/pending")
 	List<PendingPlanResponse> pending() {
 		return planService.pending();

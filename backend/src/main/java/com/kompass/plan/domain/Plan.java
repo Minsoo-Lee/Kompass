@@ -90,6 +90,12 @@ public class Plan extends SoftDeleteEntity {
 		this.status = PlanStatus.PENDING;
 	}
 
+	/** 중단한다. 그때까지의 기록은 지우지 않는다. */
+	public void stop(OffsetDateTime now) {
+		this.status = PlanStatus.STOPPED;
+		this.stoppedAt = now;
+	}
+
 	public PlanPhase phase(LocalDate today) {
 		return PlanPhase.of(status, startDate, endDate, today);
 	}
