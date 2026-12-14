@@ -1,9 +1,13 @@
 package com.kompass.plan.controller;
 
+import java.util.List;
+
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -11,10 +15,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.kompass.global.security.LoginUser;
 import com.kompass.plan.dto.CreatePlanRequest;
+import com.kompass.plan.dto.CurrentPlanResponse;
 import com.kompass.plan.dto.PlanResponse;
+import com.kompass.plan.dto.PlanSummaryResponse;
 import com.kompass.plan.service.PlanService;
 
-/** 피코칭자의 계획 API. */
+/** 계획 API. 누가 부를 수 있는지는 SecurityConfig가 정한다. */
 @RestController
 class PlanController {
 
@@ -28,6 +34,21 @@ class PlanController {
 	@ResponseStatus(HttpStatus.CREATED)
 	PlanResponse create(@AuthenticationPrincipal LoginUser user, @Valid @RequestBody CreatePlanRequest request) {
 		return planService.create(user.id(), request);
+	}
+
+	@GetMapping("/api/plans/current")
+	CurrentPlanResponse current(@AuthenticationPrincipal LoginUser user) {
+		return planService.current(user.id());
+	}
+
+	@GetMapping("/api/plans")
+	List<PlanSummaryResponse> history(@AuthenticationPrincipal LoginUser user) {
+		return planService.history(user.id());
+	}
+
+	@GetMapping("/api/plans/{planId}")
+	PlanResponse get(@AuthenticationPrincipal LoginUser user, @PathVariable Long planId) {
+		return planService.get(user, planId);
 	}
 
 }

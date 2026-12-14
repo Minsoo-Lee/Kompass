@@ -11,13 +11,17 @@ import com.kompass.global.error.ErrorCode;
 import com.kompass.plan.domain.Plan;
 import com.kompass.plan.domain.PlanStatus;
 import com.kompass.plan.domain.PlanTask;
+import com.kompass.global.security.LoginUser;
 import com.kompass.plan.dto.CreatePlanRequest;
+import com.kompass.plan.dto.CurrentPlanResponse;
 import com.kompass.plan.dto.PlanResponse;
+import com.kompass.plan.dto.PlanSummaryResponse;
 import com.kompass.plan.repository.PlanRepository;
 import com.kompass.plan.repository.PlanTaskRepository;
+import com.kompass.user.domain.UserRole;
 import com.kompass.user.repository.UserRepository;
 
-/** 피코칭자의 계획 작성. */
+/** 피코칭자의 계획 작성과 조회. */
 @Service
 public class PlanService {
 
@@ -53,6 +57,35 @@ public class PlanService {
 				.mapToObj(i -> new PlanTask(plan.getId(), i + 1, titles.get(i)))
 				.toList());
 		return assembler.assemble(plan);
+	}
+
+	/** 지우지 않은 내 계획 중 가장 최근 것. 없으면 plan은 null이다. */
+	@Transactional(readOnly = true)
+	public CurrentPlanResponse current(Long userId) {
+		PlanResponse plan = planRepository.findFirstByUserIdAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(userId)
+				.map(assembler::assemble)
+				.orElse(null);
+		// TODO(4단계): 진행 중이면 오늘 기록이 있는지 본다. 다른 단계에서는 늘 false다
+		return new CurrentPlanResponse(plan, false);
+	}
+
+	/** 내 지난 계획(완료, 중단). 최근 것이 먼저다. */
+	@Transactional(readOnly = true)
+	public List<PlanSummaryResponse> history(Long userId) {
+		return planRepository
+				.findByUserIdAndStatusInAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(userId, PlanStatus.FINISHED)
+				.stream()
+				.map(assembler::summarize)
+				.toList();
+	}
+
+	/** 계획 하나. 코치는 모든 계획을, 피코칭자는 자기 계획만 본다. 남의 계획은 있다는 것도 알리지 않게 404다. */
+	@Transactional(readOnly = true)
+	public PlanResponse get(LoginUser user, Long planId) {
+		return planRepository.findByIdAndDeletedAtIsNull(planId)
+				.filter(plan -> user.role() == UserRole.COACH || plan.getUserId().equals(user.id()))
+				.map(assembler::assemble)
+				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
 	}
 
 }

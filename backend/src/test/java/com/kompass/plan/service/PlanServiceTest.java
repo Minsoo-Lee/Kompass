@@ -33,14 +33,18 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.kompass.global.error.BusinessException;
 import com.kompass.global.error.ErrorCode;
+import com.kompass.global.security.LoginUser;
 import com.kompass.plan.domain.PlanPhase;
 import com.kompass.plan.dto.CreatePlanRequest;
 import com.kompass.plan.dto.PlanResponse;
+import com.kompass.plan.dto.PlanSummaryResponse;
 import com.kompass.plan.repository.PlanRepository;
 import com.kompass.support.IntegrationTest;
+import com.kompass.user.domain.UserRole;
+import com.kompass.user.domain.UserStatus;
 import com.kompass.user.repository.UserRepository;
 
-/** 계획 작성과 계획 응답 만들기를 시험한다. */
+/** 계획 작성과 조회, 계획 응답 만들기를 시험한다. */
 @IntegrationTest
 class PlanServiceTest {
 
@@ -279,6 +283,61 @@ class PlanServiceTest {
 	void 전체_날_수는_주_곱하기_7이다(int weeks, int totalDays) {
 		assertThat(service.create(coachee(), new CreatePlanRequest("목표", weeks, List.of("할 일"))).totalDays())
 				.isEqualTo(totalDays);
+	}
+
+	@Test
+	void current는_만든_시각이_같으면_ID가_큰_것을_준다() {
+		long userId = coachee();
+		long first = plan(userId, "COMPLETED", LocalDate.parse("2026-10-01"));
+		long second = plan(userId, "STOPPED", LocalDate.parse("2026-10-01"));
+		jdbc.update("UPDATE plans SET created_at = '2026-09-29T10:00:00+09:00'");
+
+		assertThat(service.current(userId).plan().id()).isEqualTo(Math.max(first, second));
+		assertThat(service.current(userId).todayRecorded()).isFalse();
+	}
+
+	@Test
+	void current는_계획이_없으면_null과_false다() {
+		assertThat(service.current(coachee())).satisfies(current -> {
+			assertThat(current.plan()).isNull();
+			assertThat(current.todayRecorded()).isFalse();
+		});
+	}
+
+	@Test
+	void 지난_계획은_완료와_중단만_최근_순으로_준다() {
+		long userId = coachee();
+		long completed = plan(userId, "COMPLETED", LocalDate.parse("2026-06-01"));
+		jdbc.update("UPDATE plans SET created_at = '2026-05-29T10:00:00+09:00' WHERE id = ?", completed);
+		long stopped = plan(userId, "STOPPED", LocalDate.parse("2026-08-01"));
+		plan(userId, "REVIEWED", LocalDate.parse("2026-10-01"));
+		plan(coachee(), "COMPLETED", LocalDate.parse("2026-07-01"));
+
+		assertThat(service.history(userId))
+				.extracting(PlanSummaryResponse::id, PlanSummaryResponse::phase, PlanSummaryResponse::startDate,
+						PlanSummaryResponse::endDate, PlanSummaryResponse::recordedDays)
+				.containsExactly(
+						tuple(stopped, PlanPhase.STOPPED, LocalDate.parse("2026-08-01"),
+								LocalDate.parse("2026-08-28"), 0),
+						tuple(completed, PlanPhase.COMPLETED, LocalDate.parse("2026-06-01"),
+								LocalDate.parse("2026-06-28"), 0));
+	}
+
+	@Test
+	void 계획_하나는_본인과_코치만_보고_남과_지운_계획은_NOT_FOUND다() {
+		long owner = coachee();
+		long planId = plan(owner, "PENDING", null);
+		LoginUser coach = new LoginUser(owner + 1000, UserRole.COACH, UserStatus.ACTIVE);
+
+		assertThat(service.get(new LoginUser(owner, UserRole.COACHEE, UserStatus.ACTIVE), planId).id())
+				.isEqualTo(planId);
+		assertThat(service.get(coach, planId).id()).isEqualTo(planId);
+		assertThatThrownBy(() -> service.get(new LoginUser(coachee(), UserRole.COACHEE, UserStatus.ACTIVE), planId))
+				.extracting("errorCode").isEqualTo(ErrorCode.NOT_FOUND);
+
+		jdbc.update("UPDATE plans SET deleted_at = now() WHERE id = ?", planId);
+		assertThatThrownBy(() -> service.get(coach, planId))
+				.extracting("errorCode").isEqualTo(ErrorCode.NOT_FOUND);
 	}
 
 	private static void await(CountDownLatch latch) {

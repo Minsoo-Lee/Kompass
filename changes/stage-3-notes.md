@@ -29,3 +29,23 @@
 - **기간 버튼:** 3-6 계획 작성 화면에서 만든다.
 - **글자 수 단위:** UTF-16으로 센다. 🏃‍♂️는 5자다. 2단계에서 미룬 항목과 같고, 민수 결정을 기다린다.
 - **짝이 없는 서로게이트와 미할당 글자:** 보이지 않는 글자 검사를 통과한다. 1단계부터 같은 동작이다. 출시 전 확인 목록에 넣을지 민수 결정을 기다린다.
+
+## 3-2 (2026-12-14)
+
+### 정한 것
+
+문서와 다르게 만든 것: 없음
+
+문서에 없어 새로 정한 것:
+
+- **정렬:** `GET /api/plans/current`의 "가장 최근 계획"과 `GET /api/plans`의 "최근 순"은 만든 시각(createdAt) 내림차순, 같으면 id 내림차순이다(민수 결정). 시작일은 승인 전에 비어 있어 current에 쓸 수 없고, 계획은 한 번에 하나라 지난 계획에서는 만든 순서와 시작 순서가 같다. id는 순서가 요청마다 바뀌지 않게 하려고 붙였다. (`{main}/plan/repository/PlanRepository.java`)
+- **지운 계획:** 소프트 삭제한 계획은 코치에게도 404 `NOT_FOUND`다(민수 결정). 다른 곳에서도 지운 행은 없는 것으로 치기 때문이다. 지금은 계획을 지우는 기능이 없고, 탈퇴와 가입 거절은 행을 실제로 지운다. (`{main}/plan/service/PlanService.java`)
+- **본인 또는 코치 확인:** 주소별 역할은 기존 SecurityConfig가 막고(current와 목록은 COACHEE, 단건은 COACHEE와 COACH), 본인 계획인지는 서비스에서 확인해 아니면 404다. (`PlanService.java`)
+- **응답 모양:** PlanSummary와 current 응답은 새 record로 만들고, PlanSummary도 `PlanResponseAssembler`에서 만든다. (`{main}/plan/dto/PlanSummaryResponse.java`, `{main}/plan/dto/CurrentPlanResponse.java`, `{main}/plan/service/PlanResponseAssembler.java`)
+- **지난 계획 범위:** status COMPLETED, STOPPED만 목록에 넣는다(`PlanStatus.FINISHED`). 복기 대기와 응원 대기는 홈(current)에서 보인다. (`{main}/plan/domain/PlanStatus.java`)
+
+### 미룬 것
+
+- **오늘 기록 여부:** `todayRecorded`는 지금 늘 false다. 기록을 만드는 4단계에서 채운다. (`PlanService.java`)
+- **목록의 기록 일수 쿼리:** 지난 계획 목록은 계획마다 recordedDays를 따로 센다. 4단계에서 기록 일수를 채우면 계획 수만큼 쿼리가 늘어난다. 지난 계획이 적어 지금은 그대로 둔다. (`PlanResponseAssembler.java`)
+- **지난 계획 화면:** 이 API를 쓰는 앱 화면은 5단계에서 만든다.

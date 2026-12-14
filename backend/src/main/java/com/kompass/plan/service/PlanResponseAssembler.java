@@ -9,10 +9,11 @@ import org.springframework.stereotype.Component;
 import com.kompass.plan.domain.Plan;
 import com.kompass.plan.domain.PlanPhase;
 import com.kompass.plan.dto.PlanResponse;
+import com.kompass.plan.dto.PlanSummaryResponse;
 import com.kompass.plan.repository.PlanRejectionRepository;
 import com.kompass.plan.repository.PlanTaskRepository;
 
-/** 계획 응답(Plan)을 만드는 유일한 곳. 트랜잭션 안에서 부른다. */
+/** 계획 응답(Plan, PlanSummary)을 만드는 유일한 곳. 트랜잭션 안에서 부른다. */
 @Component
 public class PlanResponseAssembler {
 
@@ -47,6 +48,11 @@ public class PlanResponseAssembler {
 						.toList(),
 				// TODO(5단계): 복기와 응원글을 붙인다
 				null, null, plan.getApprovedAt(), plan.getStoppedAt(), plan.getCreatedAt());
+	}
+
+	public PlanSummaryResponse summarize(Plan plan) {
+		return new PlanSummaryResponse(plan.getId(), plan.getGoal(), plan.getDurationWeeks(),
+				plan.phase(LocalDate.now(clock)), plan.getStartDate(), plan.getEndDate(), recordedDays(plan));
 	}
 
 	// TODO(4단계): daily_records에서 이 계획의 기록한 날 수를 센다

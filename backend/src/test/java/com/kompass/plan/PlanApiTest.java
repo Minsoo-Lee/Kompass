@@ -3,12 +3,15 @@ package com.kompass.plan;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 
 import org.junit.jupiter.api.AfterEach;
@@ -29,7 +32,7 @@ import com.kompass.global.error.ErrorCode;
 import com.kompass.global.security.AccessTokenProvider;
 import com.kompass.support.IntegrationTest;
 
-/** 계획 작성 API를 실제 토큰으로 시험한다. */
+/** 계획 작성과 조회 API를 실제 토큰으로 시험한다. */
 @IntegrationTest
 class PlanApiTest {
 
@@ -231,6 +234,155 @@ class PlanApiTest {
 	void 토큰_없이_내면_401이다() throws Exception {
 		expectError(mockMvc.perform(post("/api/plans").contentType(MediaType.APPLICATION_JSON).content(VALID)),
 				ErrorCode.UNAUTHORIZED);
+	}
+
+	@Test
+	void 계획이_없으면_current는_null과_false다() throws Exception {
+		read(user("COACHEE", "ACTIVE"), "/api/plans/current")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.plan").isEmpty())
+				.andExpect(jsonPath("$.todayRecorded").value(false));
+	}
+
+	@Test
+	void current는_지우지_않은_내_계획_중_가장_최근_것을_준다() throws Exception {
+		long me = user("COACHEE", "ACTIVE");
+		long other = user("COACHEE", "ACTIVE");
+		plan(me, "STOPPED", "2026-10-01", "2026-09-29T10:00:00+09:00");
+		long latest = plan(me, "APPROVED", "2026-11-20", "2026-11-18T10:00:00+09:00");
+		jdbc.update("UPDATE plans SET deleted_at = now() WHERE id = ?",
+				plan(me, "PENDING", null, "2026-11-23T10:00:00+09:00"));
+		plan(other, "PENDING", null, "2026-11-24T09:00:00+09:00");
+		jdbc.update("INSERT INTO plan_tasks (plan_id, position, title, created_at, updated_at) "
+				+ "VALUES (?, 1, '30분 걷기', now(), now())", latest);
+
+		read(me, "/api/plans/current")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.plan.id").value(latest))
+				.andExpect(jsonPath("$.plan.phase").value("IN_PROGRESS"))
+				.andExpect(jsonPath("$.plan.dayNumber").value(5))
+				.andExpect(jsonPath("$.plan.tasks[0].title").value("30분 걷기"))
+				.andExpect(jsonPath("$.todayRecorded").value(false));
+	}
+
+	@Test
+	void 다른_사람의_계획만_있으면_current는_null이다() throws Exception {
+		plan(user("COACHEE", "ACTIVE"), "PENDING", null, "2026-11-24T09:00:00+09:00");
+
+		read(user("COACHEE", "ACTIVE"), "/api/plans/current")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.plan").isEmpty());
+	}
+
+	@Test
+	void 목록은_지우지_않은_내_완료와_중단_계획을_최근_순으로_준다() throws Exception {
+		long me = user("COACHEE", "ACTIVE");
+		long completed = plan(me, "COMPLETED", "2026-06-01", "2026-05-29T10:00:00+09:00");
+		long stopped = plan(me, "STOPPED", "2026-08-01", "2026-07-30T10:00:00+09:00");
+		jdbc.update("UPDATE plans SET deleted_at = now() WHERE id = ?",
+				plan(me, "COMPLETED", "2026-09-01", "2026-08-30T10:00:00+09:00"));
+		plan(me, "REVIEWED", "2026-10-01", "2026-09-29T10:00:00+09:00");
+		plan(me, "PENDING", null, "2026-11-23T10:00:00+09:00");
+		plan(user("COACHEE", "ACTIVE"), "COMPLETED", "2026-07-01", "2026-06-29T10:00:00+09:00");
+
+		read(me, "/api/plans")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[*].id").value(contains((int) stopped, (int) completed)))
+				.andExpect(jsonPath("$[0].goal").value("목표"))
+				.andExpect(jsonPath("$[0].durationWeeks").value(4))
+				.andExpect(jsonPath("$[0].phase").value("STOPPED"))
+				.andExpect(jsonPath("$[0].startDate").value("2026-08-01"))
+				.andExpect(jsonPath("$[0].endDate").value("2026-08-28"))
+				.andExpect(jsonPath("$[0].recordedDays").value(0))
+				.andExpect(jsonPath("$[1].phase").value("COMPLETED"));
+	}
+
+	@Test
+	void 지난_계획이_없으면_빈_목록이다() throws Exception {
+		read(user("COACHEE", "ACTIVE"), "/api/plans")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$", hasSize(0)));
+	}
+
+	@Test
+	void 내_계획은_하나를_볼_수_있다() throws Exception {
+		long me = user("COACHEE", "ACTIVE");
+		long planId = plan(me, "COMPLETED", "2026-06-01", "2026-05-29T10:00:00+09:00");
+
+		read(me, "/api/plans/" + planId)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(planId))
+				.andExpect(jsonPath("$.phase").value("COMPLETED"))
+				.andExpect(jsonPath("$.createdAt").value("2026-05-29T10:00:00+09:00"));
+	}
+
+	@Test
+	void 코치는_피코칭자의_계획을_볼_수_있다() throws Exception {
+		long planId = plan(user("COACHEE", "ACTIVE"), "PENDING", null, "2026-11-24T09:00:00+09:00");
+
+		read(user("COACH", "ACTIVE"), "/api/plans/" + planId)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(planId))
+				.andExpect(jsonPath("$.phase").value("PENDING"));
+	}
+
+	@Test
+	void 다른_피코칭자의_계획은_404_NOT_FOUND다() throws Exception {
+		long planId = plan(user("COACHEE", "ACTIVE"), "PENDING", null, "2026-11-24T09:00:00+09:00");
+
+		expectError(read(user("COACHEE", "ACTIVE"), "/api/plans/" + planId), ErrorCode.NOT_FOUND);
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "COACHEE", "COACH" })
+	void 없거나_지운_계획은_404_NOT_FOUND다(String role) throws Exception {
+		long owner = user("COACHEE", "ACTIVE");
+		long planId = plan(owner, "PENDING", null, "2026-11-24T09:00:00+09:00");
+		jdbc.update("UPDATE plans SET deleted_at = now() WHERE id = ?", planId);
+		long reader = role.equals("COACH") ? user("COACH", "ACTIVE") : owner;
+
+		expectError(read(reader, "/api/plans/" + planId), ErrorCode.NOT_FOUND);
+		expectError(read(reader, "/api/plans/" + (planId + 1000)), ErrorCode.NOT_FOUND);
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "/api/plans/current", "/api/plans" })
+	void 코치가_피코칭자_조회를_부르면_403_FORBIDDEN이다(String path) throws Exception {
+		expectError(read(user("COACH", "ACTIVE"), path), ErrorCode.FORBIDDEN);
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "NAME_REQUIRED", "PENDING" })
+	void 승인_전_사용자가_조회하면_403_SIGNUP_NOT_APPROVED다(String status) throws Exception {
+		long id = user("COACHEE", status);
+		long planId = plan(id, "PENDING", null, "2026-11-24T09:00:00+09:00");
+
+		expectError(read(id, "/api/plans/current"), ErrorCode.SIGNUP_NOT_APPROVED);
+		expectError(read(id, "/api/plans"), ErrorCode.SIGNUP_NOT_APPROVED);
+		expectError(read(id, "/api/plans/" + planId), ErrorCode.SIGNUP_NOT_APPROVED);
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "/api/plans/current", "/api/plans", "/api/plans/1" })
+	void 토큰_없이_조회하면_401이다(String path) throws Exception {
+		expectError(mockMvc.perform(get(path)), ErrorCode.UNAUTHORIZED);
+	}
+
+	private ResultActions read(long userId, String path) throws Exception {
+		return mockMvc.perform(get(path)
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessTokenProvider.issue(userId)));
+	}
+
+	/** 4주 계획. startDate가 있으면 종료일과 승인 시각(시작 전날 19시)을 채운다. */
+	private long plan(long userId, String status, String startDate, String createdAt) {
+		LocalDate start = startDate == null ? null : LocalDate.parse(startDate);
+		OffsetDateTime at = OffsetDateTime.parse(createdAt);
+		return jdbc.queryForObject("""
+				INSERT INTO plans (user_id, goal, duration_weeks, status, approved_at, start_date, end_date,
+				    created_at, updated_at)
+				VALUES (?, '목표', 4, ?, ?, ?, ?, ?, ?) RETURNING id""", Long.class, userId, status,
+				start == null ? null : start.minusDays(1).atTime(19, 0).atOffset(at.getOffset()),
+				start, start == null ? null : start.plusDays(27), at, at);
 	}
 
 	private ResultActions create(long userId, String json) throws Exception {
