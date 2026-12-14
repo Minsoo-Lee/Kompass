@@ -39,13 +39,14 @@ import com.kompass.plan.dto.CreatePlanRequest;
 import com.kompass.plan.dto.PendingPlanResponse;
 import com.kompass.plan.dto.PlanResponse;
 import com.kompass.plan.dto.PlanSummaryResponse;
+import com.kompass.plan.dto.RejectPlanRequest;
 import com.kompass.plan.repository.PlanRepository;
 import com.kompass.support.IntegrationTest;
 import com.kompass.user.domain.UserRole;
 import com.kompass.user.domain.UserStatus;
 import com.kompass.user.repository.UserRepository;
 
-/** 계획 작성과 조회, 승인, 계획 응답 만들기를 시험한다. */
+/** 계획 작성과 조회, 승인, 반려, 재제출, 계획 응답 만들기를 시험한다. */
 @IntegrationTest
 class PlanServiceTest {
 
@@ -522,6 +523,91 @@ class PlanServiceTest {
 		}
 		assertThat(jdbc.queryForObject("SELECT status FROM plans WHERE id = ?", String.class, planId))
 				.isEqualTo("REJECTED");
+	}
+
+	@Test
+	void 반려하면_상태가_바뀌고_사유가_이력에_쌓인다() {
+		long planId = plan(coachee(), "PENDING", null);
+
+		PlanResponse plan = service.reject(planId, new RejectPlanRequest("다시 적어 주세요"));
+
+		assertThat(plan.phase()).isEqualTo(PlanPhase.REJECTED);
+		assertThat(plan.rejections()).extracting(PlanResponse.Rejection::reason, PlanResponse.Rejection::createdAt)
+				.containsExactly(tuple("다시 적어 주세요", OffsetDateTime.parse("2026-12-07T21:30:00.123456+09:00")));
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "REJECTED", "APPROVED", "STOPPED", "REVIEWED", "COMPLETED" })
+	void 승인_대기가_아니면_반려도_PLAN_NOT_PENDING이고_그대로다(String status) {
+		LocalDate start = status.equals("REJECTED") ? null : LocalDate.parse("2026-11-01");
+		long planId = plan(coachee(), status, start);
+
+		assertThatThrownBy(() -> service.reject(planId, new RejectPlanRequest("사유")))
+				.extracting("errorCode").isEqualTo(ErrorCode.PLAN_NOT_PENDING);
+		assertThat(jdbc.queryForObject("SELECT status FROM plans WHERE id = ?", String.class, planId))
+				.isEqualTo(status);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM plan_rejections", Integer.class)).isZero();
+	}
+
+	@Test
+	void 없거나_지운_계획을_반려하면_NOT_FOUND다() {
+		long planId = plan(coachee(), "PENDING", null);
+		jdbc.update("UPDATE plans SET deleted_at = now() WHERE id = ?", planId);
+
+		assertThatThrownBy(() -> service.reject(planId, new RejectPlanRequest("사유")))
+				.extracting("errorCode").isEqualTo(ErrorCode.NOT_FOUND);
+		assertThatThrownBy(() -> service.reject(planId + 1000, new RejectPlanRequest("사유")))
+				.extracting("errorCode").isEqualTo(ErrorCode.NOT_FOUND);
+	}
+
+	@Test
+	void 재제출하면_예전_할_일은_지운_표시로_남고_새_할_일이_1부터_저장된다() {
+		long userId = coachee();
+		long planId = plan(userId, "REJECTED", null);
+		long first = task(planId, 1, "예전 1");
+		task(planId, 2, "예전 2");
+		rejection(planId, "반려", "2026-12-06T10:00:00+09:00");
+
+		PlanResponse plan = service.resubmit(userId, planId,
+				new CreatePlanRequest("새 목표", 20, List.of("새 1", "새 2")));
+
+		assertThat(plan.phase()).isEqualTo(PlanPhase.PENDING);
+		assertThat(plan.goal()).isEqualTo("새 목표");
+		assertThat(plan.durationWeeks()).isEqualTo(20);
+		assertThat(plan.tasks()).extracting(PlanResponse.Task::position, PlanResponse.Task::title)
+				.containsExactly(tuple(1, "새 1"), tuple(2, "새 2"));
+		assertThat(plan.rejections()).extracting(PlanResponse.Rejection::reason).containsExactly("반려");
+		assertThat(jdbc.queryForObject("SELECT deleted_at FROM plan_tasks WHERE id = ?", OffsetDateTime.class, first))
+				.isEqualTo(OffsetDateTime.parse(NOW));
+		assertThat(jdbc.queryForObject("SELECT submitted_at FROM plans WHERE id = ?", OffsetDateTime.class, planId))
+				.isEqualTo(OffsetDateTime.parse(NOW));
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "PENDING", "APPROVED", "STOPPED", "REVIEWED", "COMPLETED" })
+	void 반려된_계획이_아니면_PLAN_NOT_REJECTED이고_할_일도_그대로다(String status) {
+		long userId = coachee();
+		LocalDate start = status.equals("PENDING") ? null : LocalDate.parse("2026-11-01");
+		long planId = plan(userId, status, start);
+		task(planId, 1, "예전 1");
+
+		assertThatThrownBy(() -> service.resubmit(userId, planId, request()))
+				.extracting("errorCode").isEqualTo(ErrorCode.PLAN_NOT_REJECTED);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM plan_tasks WHERE deleted_at IS NULL", Integer.class))
+				.isEqualTo(1);
+	}
+
+	@Test
+	void 남의_계획을_재제출하면_NOT_FOUND이고_그대로다() {
+		long planId = plan(coachee(), "REJECTED", null);
+		task(planId, 1, "예전 1");
+
+		assertThatThrownBy(() -> service.resubmit(coachee(), planId, request()))
+				.extracting("errorCode").isEqualTo(ErrorCode.NOT_FOUND);
+		assertThat(jdbc.queryForObject("SELECT status FROM plans WHERE id = ?", String.class, planId))
+				.isEqualTo("REJECTED");
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM plan_tasks WHERE deleted_at IS NULL", Integer.class))
+				.isEqualTo(1);
 	}
 
 	private static void await(CountDownLatch latch) {

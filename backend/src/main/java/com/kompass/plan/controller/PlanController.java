@@ -9,6 +9,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -19,6 +20,7 @@ import com.kompass.plan.dto.CurrentPlanResponse;
 import com.kompass.plan.dto.PendingPlanResponse;
 import com.kompass.plan.dto.PlanResponse;
 import com.kompass.plan.dto.PlanSummaryResponse;
+import com.kompass.plan.dto.RejectPlanRequest;
 import com.kompass.plan.service.PlanService;
 
 /** 계획 API. 누가 부를 수 있는지는 SecurityConfig가 정한다. */
@@ -52,6 +54,12 @@ class PlanController {
 		return planService.get(user, planId);
 	}
 
+	@PutMapping("/api/plans/{planId}")
+	PlanResponse resubmit(@AuthenticationPrincipal LoginUser user, @PathVariable Long planId,
+			@Valid @RequestBody CreatePlanRequest request) {
+		return planService.resubmit(user.id(), planId, request);
+	}
+
 	@GetMapping("/api/coach/plans/pending")
 	List<PendingPlanResponse> pending() {
 		return planService.pending();
@@ -60,6 +68,11 @@ class PlanController {
 	@PostMapping("/api/coach/plans/{planId}/approve")
 	PlanResponse approve(@PathVariable Long planId) {
 		return planService.approve(planId);
+	}
+
+	@PostMapping("/api/coach/plans/{planId}/reject")
+	PlanResponse reject(@PathVariable Long planId, @Valid @RequestBody RejectPlanRequest request) {
+		return planService.reject(planId, request);
 	}
 
 }

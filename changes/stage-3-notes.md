@@ -69,3 +69,24 @@
 - **재제출 때 제출 시각:** 3-4 재제출에서 `submitted_at`을 다시 채운다. 반려와 재제출도 `PlanRepository.lockById`로 같은 계획 행을 잡아야 하고, 사용자 행도 잡으면 사용자 다음 계획 순서로 잡는다. (`PlanService.java`)
 - **N3 알림(계획 승인):** 6단계에서 붙인다. (`PlanService.java`)
 - **대기 목록 앱 화면:** 3-7에서 만든다.
+
+## 3-4 (2026-12-14)
+
+### 정한 것
+
+문서와 다르게 만든 것: 없음
+
+문서에 없어 새로 정한 것:
+
+- **반려 사유 검증:** 앞뒤 공백을 지운 뒤 1~300자다. 문구는 "1~300자로 적어 주세요"(민수 결정). 보이지 않는 글자는 목표처럼 막고 문구는 "보이지 않는 글자는 쓸 수 없어요"다. 이모지 잇기 글자와 태그 글자는 허용한다. 여러 줄로 쓸 수 있게 줄바꿈(`\n`)만 더 허용하고 `\r`과 탭은 막는다(민수 결정). 실명과 목표 규칙은 그대로다. (`{main}/global/util/Texts.java`의 `MULTILINE_VISIBLE_OR_EMOJI`, `{main}/plan/dto/RejectPlanRequest.java`)
+- **재제출 본문:** `CreatePlanRequest`를 그대로 쓴다. 검증과 사유 문구가 작성과 같다. 응답은 200이다(고치는 것이라서). (`{main}/plan/controller/PlanController.java`)
+- **남의 계획에 재제출:** 404 `NOT_FOUND`다(3-2 조회 규칙과 같음). (`{main}/plan/service/PlanService.java`)
+- **잠금:** 반려와 재제출은 `PlanRepository.lockById`로 계획 행만 잡는다. 재제출은 새 계획을 만들지 않으므로 사용자 행은 잡지 않는다. (`PlanService.java`)
+- **할 일 바꾸기 순서:** 예전 할 일을 소프트 삭제하고 `flush()`한 뒤 새 할 일을 position 1부터 저장한다. 새 할 일은 IDENTITY라 바로 INSERT되므로, 먼저 flush하지 않으면 부분 UNIQUE(plan_id, position)에 걸린다. 3개를 3개로 바꾸는 테스트로 확인했다. (`PlanService.java`, `{test}/plan/PlanApiTest.java`)
+- **재제출 뒤 rejections:** phase가 PENDING이어도 예전 반려 사유가 응답에 남는다. "반려 이력은 그대로 남긴다"(api-spec 5장, F10)를 따른 것이다. 지금 반려됐는지는 phase로 본다. (`{main}/plan/service/PlanResponseAssembler.java`)
+
+### 미룬 것
+
+- **N3(계획 반려), N4(재제출) 알림:** 6단계에서 붙인다. (`PlanService.java`)
+- **PENDING일 때 예전 반려 사유 표시:** 앱 화면에서 보여 줄지 3-6, 3-7에서 정한다.
+- **동시 반려와 재제출:** 같은 행 잠금을 쓰는 것만 확인했고 실제로 겹치게 돌리는 테스트는 없다. 승인의 동시성 테스트만 있다. (`{test}/plan/service/PlanServiceTest.java`)

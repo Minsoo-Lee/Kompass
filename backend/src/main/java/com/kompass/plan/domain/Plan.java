@@ -77,6 +77,19 @@ public class Plan extends SoftDeleteEntity {
 		this.endDate = startDate.plusDays(7L * durationWeeks - 1);
 	}
 
+	/** 반려한다. 사유는 plan_rejections에 따로 남긴다. */
+	public void reject() {
+		this.status = PlanStatus.REJECTED;
+	}
+
+	/** 반려된 계획을 고쳐 다시 낸다. 승인 대기로 돌아가고 제출 시각을 새로 채운다. 할 일은 서비스가 바꾼다. */
+	public void resubmit(String goal, int durationWeeks, OffsetDateTime submittedAt) {
+		this.goal = goal;
+		this.durationWeeks = durationWeeks;
+		this.submittedAt = submittedAt;
+		this.status = PlanStatus.PENDING;
+	}
+
 	public PlanPhase phase(LocalDate today) {
 		return PlanPhase.of(status, startDate, endDate, today);
 	}

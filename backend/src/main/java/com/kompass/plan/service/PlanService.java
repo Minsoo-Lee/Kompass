@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.kompass.global.error.BusinessException;
 import com.kompass.global.error.ErrorCode;
 import com.kompass.plan.domain.Plan;
+import com.kompass.plan.domain.PlanRejection;
 import com.kompass.plan.domain.PlanStatus;
 import com.kompass.plan.domain.PlanTask;
 import com.kompass.global.security.LoginUser;
@@ -24,6 +25,7 @@ import com.kompass.plan.dto.CurrentPlanResponse;
 import com.kompass.plan.dto.PendingPlanResponse;
 import com.kompass.plan.dto.PlanResponse;
 import com.kompass.plan.dto.PlanSummaryResponse;
+import com.kompass.plan.dto.RejectPlanRequest;
 import com.kompass.plan.repository.PlanRejectionRepository;
 import com.kompass.plan.repository.PlanRepository;
 import com.kompass.plan.repository.PlanTaskRepository;
@@ -139,6 +141,42 @@ public class PlanService {
 			throw new BusinessException(ErrorCode.PLAN_NOT_PENDING);
 		}
 		plan.approve(OffsetDateTime.now(clock).truncatedTo(ChronoUnit.MICROS));
+		return assembler.assemble(plan);
+	}
+
+	/** 코치가 승인 대기 계획을 반려한다. 사유는 반려 이력으로 쌓인다. */
+	// TODO(6단계): 커밋 뒤 피코칭자에게 N3(계획 반려)를 보낸다
+	@Transactional
+	public PlanResponse reject(Long planId, RejectPlanRequest request) {
+		Plan plan = planRepository.lockById(planId).orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+		if (plan.getStatus() != PlanStatus.PENDING) {
+			throw new BusinessException(ErrorCode.PLAN_NOT_PENDING);
+		}
+		plan.reject();
+		planRejectionRepository.save(new PlanRejection(planId, request.reason()));
+		return assembler.assemble(plan);
+	}
+
+	/** 반려된 내 계획을 고쳐 다시 낸다. 할 일은 예전 것을 지우고 새로 저장한다. 반려 이력은 그대로 둔다. */
+	// TODO(6단계): 커밋 뒤 코치에게 N4(계획 재제출)를 보낸다
+	@Transactional
+	public PlanResponse resubmit(Long userId, Long planId, CreatePlanRequest request) {
+		Plan plan = planRepository.lockById(planId)
+				.filter(found -> found.getUserId().equals(userId))
+				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+		if (plan.getStatus() != PlanStatus.REJECTED) {
+			throw new BusinessException(ErrorCode.PLAN_NOT_REJECTED);
+		}
+		OffsetDateTime now = OffsetDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+		plan.resubmit(request.goal(), request.durationWeeks(), now);
+		planTaskRepository.findByPlanIdAndDeletedAtIsNullOrderByPositionAsc(planId)
+				.forEach(task -> task.softDelete(now));
+		// 새 할 일은 저장하자마자 INSERT된다(IDENTITY). 지운 표시를 먼저 내보내야 (plan_id, position) 부분 UNIQUE에 걸리지 않는다
+		planTaskRepository.flush();
+		List<String> titles = request.tasks();
+		planTaskRepository.saveAll(IntStream.range(0, titles.size())
+				.mapToObj(i -> new PlanTask(planId, i + 1, titles.get(i)))
+				.toList());
 		return assembler.assemble(plan);
 	}
 

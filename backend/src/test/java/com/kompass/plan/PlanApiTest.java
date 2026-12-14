@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -32,12 +33,15 @@ import com.kompass.global.error.ErrorCode;
 import com.kompass.global.security.AccessTokenProvider;
 import com.kompass.support.IntegrationTest;
 
-/** 계획 작성, 조회, 승인 API를 실제 토큰으로 시험한다. */
+/** 계획 작성, 조회, 승인, 반려, 재제출 API를 실제 토큰으로 시험한다. */
 @IntegrationTest
 class PlanApiTest {
 
 	private static final String VALID = """
 			{"goal":"매일 30분 걸어서 체력을 기른다","durationWeeks":4,"tasks":["30분 걷기","물 2L 마시기"]}""";
+
+	private static final String REASON = """
+			{"reason":"할 일을 더 구체적으로"}""";
 
 	private static final String GOAL_31 = "가".repeat(31);
 
@@ -454,6 +458,251 @@ class PlanApiTest {
 	@Test
 	void 토큰_없이_승인하면_401이다() throws Exception {
 		expectError(mockMvc.perform(post("/api/coach/plans/1/approve")), ErrorCode.UNAUTHORIZED);
+	}
+
+	@Test
+	void 코치가_반려하면_사유가_맨_앞에_붙은_반려_계획을_준다() throws Exception {
+		long planId = plan(user("COACHEE", "ACTIVE"), "PENDING", null, "2026-11-23T09:00:00+09:00");
+		rejection(planId, "예전 사유", "2026-11-23T10:00:00+09:00");
+
+		reject(user("COACH", "ACTIVE"), planId, "{\"reason\":\"  할 일을 더 구체적으로 적어 주세요 \"}")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(planId))
+				.andExpect(jsonPath("$.phase").value("REJECTED"))
+				.andExpect(jsonPath("$.rejections", hasSize(2)))
+				.andExpect(jsonPath("$.rejections[0].reason").value("할 일을 더 구체적으로 적어 주세요"))
+				.andExpect(jsonPath("$.rejections[0].createdAt").value("2026-11-24T09:30:00+09:00"))
+				.andExpect(jsonPath("$.rejections[1].reason").value("예전 사유"));
+		assertThat(jdbc.queryForObject("SELECT status FROM plans WHERE id = ?", String.class, planId))
+				.isEqualTo("REJECTED");
+	}
+
+	@ParameterizedTest(name = "{0}")
+	@CsvSource(delimiter = '|', value = {
+			"사유 없음|{}",
+			"사유 null|{\"reason\":null}",
+			"빈 사유|{\"reason\":\"\"}",
+			"공백뿐|{\"reason\":\" \\u3000 \"}" })
+	void 반려_사유가_비면_400이고_그대로다(String name, String json) throws Exception {
+		expectRejectReasonError(json);
+	}
+
+	@Test
+	void 반려_사유_301자는_400이고_앞뒤_공백을_지워_300자면_통과한다() throws Exception {
+		expectRejectReasonError("{\"reason\":\"" + "가".repeat(301) + "\"}");
+
+		long planId = plan(user("COACHEE", "ACTIVE"), "PENDING", null, "2026-11-23T09:00:00+09:00");
+		reject(user("COACH", "ACTIVE"), planId, "{\"reason\":\"  " + "가".repeat(300) + "  \"}")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.rejections[0].reason").value("가".repeat(300)));
+	}
+
+	@Test
+	void 반려_사유는_가운데_줄바꿈과_이모지를_쓸_수_있고_앞뒤_줄바꿈은_지운다() throws Exception {
+		long coach = user("COACH", "ACTIVE");
+		String runner = "\uD83C\uDFC3\u200D\u2642\uFE0F";
+		long planId = plan(user("COACHEE", "ACTIVE"), "PENDING", null, "2026-11-23T09:00:00+09:00");
+
+		reject(coach, planId, "{\"reason\":\"\\n첫 줄\\n\\n둘째 줄 " + runner + "\\n\"}")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.rejections[0].reason").value("첫 줄\n\n둘째 줄 " + runner));
+	}
+
+	@ParameterizedTest(name = "{0}")
+	@CsvSource(delimiter = '|', value = {
+			"가운데 CR|{\"reason\":\"첫 줄\\r\\n둘째 줄\"}",
+			"가운데 탭|{\"reason\":\"첫\\t줄\"}",
+			"폭 없는 공백|{\"reason\":\"사\\u200B유\"}",
+			"한글 채움 글자뿐|{\"reason\":\"\\u3164\"}",
+			"맨 앞 ZWJ|{\"reason\":\"\\u200D사유\"}" })
+	void 반려_사유에_보이지_않는_글자가_있으면_400이고_그대로다(String name, String json) throws Exception {
+		long planId = plan(user("COACHEE", "ACTIVE"), "PENDING", null, "2026-11-23T09:00:00+09:00");
+
+		reject(user("COACH", "ACTIVE"), planId, json)
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+				.andExpect(jsonPath("$.fieldErrors", hasSize(1)))
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("reason"))
+				.andExpect(jsonPath("$.fieldErrors[0].reason").value("보이지 않는 글자는 쓸 수 없어요"));
+		assertThat(jdbc.queryForObject("SELECT status FROM plans WHERE id = ?", String.class, planId))
+				.isEqualTo("PENDING");
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "APPROVED,2026-11-25", "REJECTED," })
+	void 승인_대기가_아닌_계획을_반려하면_409_PLAN_NOT_PENDING이다(String status, String startDate) throws Exception {
+		long planId = plan(user("COACHEE", "ACTIVE"), status, startDate, "2026-11-20T09:00:00+09:00");
+
+		expectError(reject(user("COACH", "ACTIVE"), planId, REASON), ErrorCode.PLAN_NOT_PENDING);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM plan_rejections", Integer.class)).isZero();
+	}
+
+	@Test
+	void 없거나_지운_계획을_반려하면_404_NOT_FOUND다() throws Exception {
+		long planId = plan(user("COACHEE", "ACTIVE"), "PENDING", null, "2026-11-24T09:00:00+09:00");
+		jdbc.update("UPDATE plans SET deleted_at = now() WHERE id = ?", planId);
+		long coach = user("COACH", "ACTIVE");
+
+		expectError(reject(coach, planId, REASON), ErrorCode.NOT_FOUND);
+		expectError(reject(coach, planId + 1000, REASON), ErrorCode.NOT_FOUND);
+	}
+
+	@Test
+	void 피코칭자가_반려하면_403_FORBIDDEN이고_그대로다() throws Exception {
+		long me = user("COACHEE", "ACTIVE");
+		long planId = plan(me, "PENDING", null, "2026-11-24T09:00:00+09:00");
+
+		expectError(reject(me, planId, REASON), ErrorCode.FORBIDDEN);
+		assertThat(jdbc.queryForObject("SELECT status FROM plans WHERE id = ?", String.class, planId))
+				.isEqualTo("PENDING");
+	}
+
+	@Test
+	void 반려된_계획을_고쳐_내면_승인_대기로_돌아가고_할_일이_바뀐다() throws Exception {
+		long me = user("COACHEE", "ACTIVE");
+		long coach = user("COACH", "ACTIVE");
+		long planId = createdPlanId(me, VALID);
+		reject(coach, planId, REASON).andExpect(status().isOk());
+		Mockito.when(clock.instant()).thenReturn(Instant.parse("2026-11-25T01:00:00Z"));
+
+		resubmit(me, planId, """
+				{"goal":" 매일 1시간 걷기 ","durationWeeks":12,"tasks":["1시간 걷기"," 물 2L ","스트레칭"]}""")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(planId))
+				.andExpect(jsonPath("$.phase").value("PENDING"))
+				.andExpect(jsonPath("$.goal").value("매일 1시간 걷기"))
+				.andExpect(jsonPath("$.durationWeeks").value(12))
+				.andExpect(jsonPath("$.totalDays").value(84))
+				.andExpect(jsonPath("$.tasks[*].title", contains("1시간 걷기", "물 2L", "스트레칭")))
+				.andExpect(jsonPath("$.tasks[*].position", contains(1, 2, 3)))
+				.andExpect(jsonPath("$.rejections", hasSize(1)))
+				.andExpect(jsonPath("$.rejections[0].reason").value("할 일을 더 구체적으로"));
+		// 예전 할 일 두 개는 지운 표시만 남는다
+		assertThat(jdbc.queryForList("SELECT title FROM plan_tasks WHERE plan_id = ? AND deleted_at IS NOT NULL",
+				String.class, planId)).containsExactlyInAnyOrder("30분 걷기", "물 2L 마시기");
+		assertThat(jdbc.queryForObject("SELECT submitted_at FROM plans WHERE id = ?", OffsetDateTime.class, planId))
+				.isEqualTo(OffsetDateTime.parse("2026-11-25T10:00:00+09:00"));
+		read(coach, "/api/coach/plans/pending")
+				.andExpect(jsonPath("$", hasSize(1)))
+				.andExpect(jsonPath("$[0].planId").value(planId))
+				.andExpect(jsonPath("$[0].goal").value("매일 1시간 걷기"))
+				.andExpect(jsonPath("$[0].tasks", hasSize(3)))
+				.andExpect(jsonPath("$[0].submittedAt").value("2026-11-25T10:00:00+09:00"))
+				.andExpect(jsonPath("$[0].resubmitted").value(true));
+	}
+
+	@Test
+	void 할_일_세_개를_세_개로_바꿔도_자리가_겹치지_않는다() throws Exception {
+		long me = user("COACHEE", "ACTIVE");
+		String three = """
+				{"goal":"목표","durationWeeks":4,"tasks":["a","b","c"]}""";
+		long planId = createdPlanId(me, three);
+		reject(user("COACH", "ACTIVE"), planId, REASON).andExpect(status().isOk());
+
+		resubmit(me, planId, three.replace("\"a\"", "\"d\""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.tasks[*].title", contains("d", "b", "c")));
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM plan_tasks WHERE plan_id = ?", Integer.class, planId))
+				.isEqualTo(6);
+	}
+
+	@Test
+	void 반려_재제출_반려면_반려_이력_두_개가_최근_것부터_나온다() throws Exception {
+		long me = user("COACHEE", "ACTIVE");
+		long coach = user("COACH", "ACTIVE");
+		long planId = createdPlanId(me, VALID);
+		reject(coach, planId, "{\"reason\":\"첫 반려\"}").andExpect(status().isOk());
+		Mockito.when(clock.instant()).thenReturn(Instant.parse("2026-11-25T00:30:00Z"));
+		resubmit(me, planId, VALID).andExpect(status().isOk());
+		Mockito.when(clock.instant()).thenReturn(Instant.parse("2026-11-26T00:30:00Z"));
+
+		reject(coach, planId, "{\"reason\":\"두 번째 반려\"}")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.rejections[*].reason", contains("두 번째 반려", "첫 반려")));
+	}
+
+	@Test
+	void 잘못된_재제출은_400이고_그대로다() throws Exception {
+		long me = user("COACHEE", "ACTIVE");
+		long planId = plan(me, "REJECTED", null, "2026-11-23T09:00:00+09:00");
+
+		resubmit(me, planId, """
+				{"goal":"목표","durationWeeks":4,"tasks":["a","b","c","d"]}""")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("tasks"))
+				.andExpect(jsonPath("$.fieldErrors[0].reason").value("할 일을 1~3개 적어 주세요"));
+		assertThat(jdbc.queryForObject("SELECT status FROM plans WHERE id = ?", String.class, planId))
+				.isEqualTo("REJECTED");
+	}
+
+	@Test
+	void 남의_계획이나_없거나_지운_계획을_고쳐_내면_404_NOT_FOUND다() throws Exception {
+		long me = user("COACHEE", "ACTIVE");
+		long others = plan(user("COACHEE", "ACTIVE"), "REJECTED", null, "2026-11-23T09:00:00+09:00");
+		long deleted = plan(me, "REJECTED", null, "2026-11-22T09:00:00+09:00");
+		jdbc.update("UPDATE plans SET deleted_at = now() WHERE id = ?", deleted);
+
+		expectError(resubmit(me, others, VALID), ErrorCode.NOT_FOUND);
+		expectError(resubmit(me, deleted, VALID), ErrorCode.NOT_FOUND);
+		expectError(resubmit(me, others + 1000, VALID), ErrorCode.NOT_FOUND);
+		assertThat(jdbc.queryForObject("SELECT goal FROM plans WHERE id = ?", String.class, others)).isEqualTo("목표");
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "PENDING,", "APPROVED,2026-11-25" })
+	void 반려되지_않은_계획을_고쳐_내면_409_PLAN_NOT_REJECTED다(String status, String startDate) throws Exception {
+		long me = user("COACHEE", "ACTIVE");
+		long planId = plan(me, status, startDate, "2026-11-20T09:00:00+09:00");
+
+		expectError(resubmit(me, planId, VALID), ErrorCode.PLAN_NOT_REJECTED);
+		assertThat(jdbc.queryForObject("SELECT goal FROM plans WHERE id = ?", String.class, planId)).isEqualTo("목표");
+	}
+
+	@Test
+	void 코치가_고쳐_내면_403_FORBIDDEN이다() throws Exception {
+		long planId = plan(user("COACHEE", "ACTIVE"), "REJECTED", null, "2026-11-23T09:00:00+09:00");
+
+		expectError(resubmit(user("COACH", "ACTIVE"), planId, VALID), ErrorCode.FORBIDDEN);
+	}
+
+	private void expectRejectReasonError(String json) throws Exception {
+		long planId = plan(user("COACHEE", "ACTIVE"), "PENDING", null, "2026-11-23T09:00:00+09:00");
+
+		reject(user("COACH", "ACTIVE"), planId, json)
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+				.andExpect(jsonPath("$.fieldErrors", hasSize(1)))
+				.andExpect(jsonPath("$.fieldErrors[0].field").value("reason"))
+				.andExpect(jsonPath("$.fieldErrors[0].reason").value("1~300자로 적어 주세요"));
+		assertThat(jdbc.queryForObject("SELECT status FROM plans WHERE id = ?", String.class, planId))
+				.isEqualTo("PENDING");
+	}
+
+	private long createdPlanId(long userId, String json) throws Exception {
+		create(userId, json).andExpect(status().isCreated());
+		return jdbc.queryForObject("SELECT id FROM plans WHERE user_id = ?", Long.class, userId);
+	}
+
+	private ResultActions reject(long userId, long planId, String json) throws Exception {
+		return mockMvc.perform(post("/api/coach/plans/" + planId + "/reject")
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessTokenProvider.issue(userId))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(json));
+	}
+
+	private ResultActions resubmit(long userId, long planId, String json) throws Exception {
+		return mockMvc.perform(put("/api/plans/" + planId)
+				.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessTokenProvider.issue(userId))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(json));
+	}
+
+	private long rejection(long planId, String reason, String createdAt) {
+		OffsetDateTime at = OffsetDateTime.parse(createdAt);
+		return jdbc.queryForObject("""
+				INSERT INTO plan_rejections (plan_id, reason, created_at, updated_at)
+				VALUES (?, ?, ?, ?) RETURNING id""", Long.class, planId, reason, at, at);
 	}
 
 	private ResultActions approve(long userId, long planId) throws Exception {

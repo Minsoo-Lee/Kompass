@@ -16,6 +16,10 @@ public final class Texts {
 	// 이모지를 쓰게 하려고 더 받되, 맨 앞에는 못 오게 해 그 글자만 있는 글은 막는다
 	public static final String VISIBLE_OR_EMOJI = "(?![" + EMOJI_JOINERS + "])[[^" + INVISIBLE + "][" + EMOJI_JOINERS + "]]*";
 
+	/** 반려 사유처럼 여러 줄로 쓰는 글용. VISIBLE_OR_EMOJI에 줄바꿈(\n)만 더 받는다. \r 같은 다른 제어 글자는 막는다. */
+	public static final String MULTILINE_VISIBLE_OR_EMOJI = "(?![" + EMOJI_JOINERS + "])[[^" + INVISIBLE + "]["
+			+ EMOJI_JOINERS + "]\\n]*";
+
 	public static final String INVISIBLE_REASON = "보이지 않는 글자는 쓸 수 없어요";
 
 	private Texts() {
