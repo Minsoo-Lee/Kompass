@@ -158,7 +158,7 @@ PRD, 화면 설계, DB 설계를 기준으로 만든 API 명세다. 버전 1은 
 | `scores` | `Score[]` | 할 일마다 점수 하나 |
 | `scores[].taskId` | `number` | 할 일 ID |
 | `scores[].score` | `number` | 0\~10 정수 |
-| `comment` | `string` | 하루 한마디. 안 썼으면 빈 문자열 |
+| `comment` | `string` | 하루 한마디. 1\~300자 |
 | `updatedAt` | `datetime` | 마지막으로 저장한 시각 |
 
 **Plan 예시**
@@ -630,14 +630,14 @@ PRD, 화면 설계, DB 설계를 기준으로 만든 API 명세다. 버전 1은 
 | `scores` | `Score[]` | 필수 | 그 계획의 할 일 전부에 하나씩 |
 | `scores[].taskId` | `number` | 필수 | 할 일 ID (Task의 id) |
 | `scores[].score` | `number` | 필수 | 0\~10 정수 |
-| `comment` | `string` | 선택 | 하루 한마디, 0\~300자. 없으면 빈 문자열로 저장 |
+| `comment` | `string` | 필수 | 하루 한마디, 1\~300자. 앞뒤 공백을 지운 뒤 세고, 비었거나 공백뿐이면 400 `VALIDATION_ERROR` (2026.12.15 민수 결정) |
 
 **응답 200**: Record
 
 - 검증
   - date는 오늘이나 어제이고, 시작일부터 종료일 사이여야 한다. 아니면 400 `RECORD_DATE_NOT_ALLOWED` (F15)
-  - 계획 status가 APPROVED여야 한다. 중단했거나 복기를 낸 뒤에는 409 `PLAN_NOT_RECORDABLE`
-  - 할 일 점수가 빠지면 400 `SCORES_INCOMPLETE` (F13). 다른 계획의 taskId는 400 `VALIDATION_ERROR`
+  - 계획 status가 APPROVED여야 한다. 승인 대기, 반려, 중단, 복기를 낸 계획은 409 `PLAN_NOT_RECORDABLE`. status를 날짜보다 먼저 본다
+  - 할 일 점수가 빠지면 400 `SCORES_INCOMPLETE` (F13). 다른 계획의 taskId나 같은 taskId를 두 번 보내면 400 `VALIDATION_ERROR` (fieldErrors는 빈 배열)
 - 종료일 다음날에도 어제(종료일) 기록은 쓸 수 있다. F15 규칙을 그대로 따른 것이다
 - daily_records와 task_scores를 한 트랜잭션으로 저장한다
 
@@ -833,7 +833,7 @@ PRD, 화면 설계, DB 설계를 기준으로 만든 API 명세다. 버전 1은 
 | 409 | `PLAN_NOT_REJECTED` | 반려되지 않은 계획을 재제출 |
 | 409 | `PLAN_NOT_STOPPABLE` | 중단할 수 없는 단계 |
 | 409 | `PLAN_NOT_PENDING` | 승인 대기가 아닌 계획을 승인, 반려 |
-| 409 | `PLAN_NOT_RECORDABLE` | 중단했거나 복기를 낸 계획에 기록 |
+| 409 | `PLAN_NOT_RECORDABLE` | 승인된 계획이 아닌데 기록 (승인 대기, 반려, 중단, 복기를 냄) |
 | 409 | `REVIEW_NOT_AVAILABLE` | 복기를 쓸 수 없는 단계 |
 | 409 | `CHEER_NOT_AVAILABLE` | 응원글을 쓸 수 없는 단계 |
 | 500 | `INTERNAL_ERROR` | 서버 오류 |

@@ -129,7 +129,7 @@ PRD의 진행 단계 8개 중 날짜가 지나면 저절로 바뀌는 3개(승�
 | id | BIGINT PK | |
 | plan_id | BIGINT FK → plans | |
 | record_date | DATE | UNIQUE(plan_id, record_date). 오늘과 어제만 쓰고 고칠 수 있음 (F15, 서비스에서 검사) |
-| comment | VARCHAR(300) NULL | 하루 한마디. 비어도 됨 |
+| comment | VARCHAR(300) | 하루 한마디. 필수, 1\~300자 (2026.12.15 민수 결정, V4 마이그레이션으로 NOT NULL) |
 
 - 기록이 없는 날은 행을 만들지 않는다. 화면의 "기록 없음"은 행이 없는 날이다 (PRD 4장 빈 날)
 

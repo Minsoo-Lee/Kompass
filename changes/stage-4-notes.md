@@ -10,12 +10,12 @@
 
 - **하루 한마디 필수:** api-spec 7장은 "선택, 0~300자, 없으면 빈 문자열"이지만, 하루 한마디를 필수로 바꿨다(민수 결정). `Texts.trim` 뒤 1~300자이고, 없거나 비었거나 공백뿐이면 400 `VALIDATION_ERROR`다. 사유는 "하루 한마디를 1~300자로 적어 주세요"다. 글자 규칙은 반려 사유와 같은 `Texts.MULTILINE_VISIBLE_OR_EMOJI`(줄바꿈 허용)다. (`{main}/record/dto/SaveRecordRequest.java`)
 - **comment NOT NULL:** `daily_records.comment`를 V4 마이그레이션으로 NOT NULL로 바꿨다(민수 결정). NULL을 `''`로 채운 뒤 바꾼다. (`backend/src/main/resources/db/migration/V4__daily_records_comment_not_null.sql`, `{test}/global/db/InitMigrationTest.java`)
-- **문서 반영:** api-spec 0장 Record, 7장과 db-design daily_records는 민수가 고친다.
+- **문서 반영:** 노션의 API 명세(0장 Record, 7장, 에러 표), DB 설계(daily_records), PRD(F13)와 `docs/`의 같은 곳을 고쳤다(2026-12-15).
 
 문서에 없어 새로 정한 것 (모두 민수 확인):
 
 - **검사 순서:** 본문 검증(400), 계획 행 잠금 뒤 본인 계획인지(404), status(409 `PLAN_NOT_RECORDABLE`), 날짜(400 `RECORD_DATE_NOT_ALLOWED`), taskId(400 `VALIDATION_ERROR`), 점수 빠짐(400 `SCORES_INCOMPLETE`) 순서다. 계획이 끝났다는 것이 더 근본적인 이유라서 status를 날짜보다 먼저 본다. (`{main}/record/service/RecordService.java`)
-- **409 범위:** APPROVED가 아닌 계획(PENDING, REJECTED 포함)은 모두 409 `PLAN_NOT_RECORDABLE`다. 7장 "status가 APPROVED여야 한다"를 따랐고, 에러 표 문구는 민수가 넓힌다.
+- **409 범위:** APPROVED가 아닌 계획(PENDING, REJECTED 포함)은 모두 409 `PLAN_NOT_RECORDABLE`다. 7장 "status가 APPROVED여야 한다"를 따랐고, 에러 표 문구도 넓혔다.
 - **잘못된 taskId:** 다른 계획의 taskId나 같은 taskId 중복은 400 `VALIDATION_ERROR`이고 `fieldErrors`는 빈 배열이다. 사람이 고칠 칸이 아니라서 이유를 붙이지 않는다.
 - **새 문구:** taskId가 없으면 "모든 할 일에 점수를 매겨 주세요", 점수가 없거나 0~10 밖이면 `scores[0].score` "0~10점으로 매겨 주세요"다. `scores: []`는 400 `SCORES_INCOMPLETE`다.
 - **날짜 모양이 틀린 주소:** 기존 예외 처리기대로 400 `VALIDATION_ERROR`다.
