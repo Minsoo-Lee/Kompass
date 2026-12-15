@@ -63,3 +63,16 @@ export type PlanRequest = {
   durationWeeks: number;
   tasks: string[];
 };
+
+/** API 명세 6장 GET /api/coach/plans/pending의 항목. */
+export type PendingPlan = {
+  planId: number;
+  userId: number;
+  realName: string;
+  goal: string;
+  durationWeeks: number;
+  /** position 순 */
+  tasks: Task[];
+  submittedAt: string;
+  resubmitted: boolean;
+};

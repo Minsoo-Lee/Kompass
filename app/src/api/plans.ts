@@ -1,4 +1,4 @@
-import type { CurrentPlanResponse, Plan, PlanRequest } from '@/types/plan';
+import type { CurrentPlanResponse, PendingPlan, Plan, PlanRequest } from '@/types/plan';
 
 import { request } from './client';
 
@@ -20,4 +20,19 @@ export function resubmitPlan(planId: number, body: PlanRequest): Promise<Plan> {
 /** 진행 중인 계획 중단 (API 명세 5장). */
 export function stopPlan(planId: number): Promise<Plan> {
   return request<Plan>(`/api/plans/${planId}/stop`, { method: 'POST' });
+}
+
+/** 승인을 기다리는 계획 목록. 오래 기다린 순 (API 명세 6장). */
+export function getPendingPlans(): Promise<PendingPlan[]> {
+  return request<PendingPlan[]>('/api/coach/plans/pending');
+}
+
+/** 코치의 계획 승인 (API 명세 6장). */
+export function approvePlan(planId: number): Promise<Plan> {
+  return request<Plan>(`/api/coach/plans/${planId}/approve`, { method: 'POST' });
+}
+
+/** 코치의 계획 반려. 사유 1~300자 (API 명세 6장). */
+export function rejectPlan(planId: number, reason: string): Promise<Plan> {
+  return request<Plan>(`/api/coach/plans/${planId}/reject`, { method: 'POST', body: { reason } });
 }
