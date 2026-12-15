@@ -29,3 +29,18 @@
 
 - **앱 연결:** 앱이 comment를 비우거나 보내지 않으면 400이 난다. 4-4 오늘 기록 화면에서 한마디 칸도 필수로 만든다.
 - **검수 선택 항목:** 진행 중이 아닐 때 `todayRecorded`가 false인지 보는 테스트와, 지운 기록이 있는 날짜에 다시 저장되는지 보는 테스트는 넣지 않았다. v1에는 기록을 지우는 경로가 없다. 4단계 code-review 때 다시 본다. (`{test}/record/RecordApiTest.java`)
+
+## 4-2 (2026-12-15)
+
+경로 줄임은 4-1과 같다.
+
+### 정한 것
+
+- **접근 확인 재사용:** `GET /api/plans/{planId}`의 접근 확인을 `PlanService.findReadable(LoginUser, planId)`로 꺼내 기록 조회에서도 쓴다. 코치이거나 계획을 쓴 사람이면 통과하고, 아니면 404 `NOT_FOUND`다. 지운 계획도 404다. (`{main}/plan/service/PlanService.java`, `{main}/record/service/RecordService.java`)
+- **지워진 사용자의 계획:** 계획 단건 조회와 같게, 사용자가 지워졌는지는 보지 않는다. 새 규칙을 만들지 않으려고 그대로 맞췄다.
+- **쿼리 수:** 계획, 기록 목록, 점수(IN 절 한 번)로 3번이다. 점수는 PlanTask와 JOIN해 position 순서로 가져온다. 기록이 없으면 점수 쿼리를 건너뛴다. (`{main}/record/repository/DailyRecordRepository.java`, `{main}/record/repository/TaskScoreRepository.java`)
+- **지운 행:** 지운 daily_record와 task_score는 응답에서 빠진다.
+
+### 미룬 것
+
+- **검수 선택 항목:** 지운 task_score가 빠지는지 보는 테스트, 쿼리가 3번인지 세는 테스트는 넣지 않았다. v1에는 점수를 지우는 경로가 없다. 4단계 code-review 때 다시 본다. (`{test}/record/RecordApiTest.java`)

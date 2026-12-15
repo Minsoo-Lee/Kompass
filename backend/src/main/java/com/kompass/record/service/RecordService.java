@@ -16,11 +16,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.kompass.global.error.BusinessException;
 import com.kompass.global.error.ErrorCode;
+import com.kompass.global.security.LoginUser;
 import com.kompass.plan.domain.Plan;
 import com.kompass.plan.domain.PlanStatus;
 import com.kompass.plan.domain.PlanTask;
 import com.kompass.plan.repository.PlanRepository;
 import com.kompass.plan.repository.PlanTaskRepository;
+import com.kompass.plan.service.PlanService;
 import com.kompass.record.domain.DailyRecord;
 import com.kompass.record.domain.TaskScore;
 import com.kompass.record.dto.RecordResponse;
@@ -28,9 +30,11 @@ import com.kompass.record.dto.SaveRecordRequest;
 import com.kompass.record.repository.DailyRecordRepository;
 import com.kompass.record.repository.TaskScoreRepository;
 
-/** 하루 기록 쓰기와 고치기. */
+/** 하루 기록 쓰기, 고치기, 보기. */
 @Service
 public class RecordService {
+
+	private final PlanService planService;
 
 	private final PlanRepository planRepository;
 
@@ -42,8 +46,9 @@ public class RecordService {
 
 	private final Clock clock;
 
-	RecordService(PlanRepository planRepository, PlanTaskRepository planTaskRepository,
+	RecordService(PlanService planService, PlanRepository planRepository, PlanTaskRepository planTaskRepository,
 			DailyRecordRepository dailyRecordRepository, TaskScoreRepository taskScoreRepository, Clock clock) {
+		this.planService = planService;
 		this.planRepository = planRepository;
 		this.planTaskRepository = planTaskRepository;
 		this.dailyRecordRepository = dailyRecordRepository;
@@ -108,6 +113,24 @@ public class RecordService {
 		return new RecordResponse(date,
 				tasks.stream().map(task -> new RecordResponse.Score(task.getId(), scores.get(task.getId()))).toList(),
 				record.getComment(), record.getUpdatedAt());
+	}
+
+	/** 계획 하나의 기록을 날짜순으로 준다. 기록이 있는 날만 나온다. 본인 또는 코치만 볼 수 있다. */
+	@Transactional(readOnly = true)
+	public List<RecordResponse> list(LoginUser user, Long planId) {
+		planService.findReadable(user, planId);
+		List<DailyRecord> records = dailyRecordRepository.findByPlanIdAndDeletedAtIsNullOrderByRecordDateAsc(planId);
+		if (records.isEmpty()) {
+			return List.of();
+		}
+		Map<Long, List<RecordResponse.Score>> scores = taskScoreRepository
+				.findByDailyRecordIdsOrderByPosition(records.stream().map(DailyRecord::getId).toList()).stream()
+				.collect(Collectors.groupingBy(TaskScore::getDailyRecordId, Collectors.mapping(
+						score -> new RecordResponse.Score(score.getPlanTaskId(), score.getScore()), Collectors.toList())));
+		return records.stream()
+				.map(record -> new RecordResponse(record.getRecordDate(), scores.getOrDefault(record.getId(), List.of()),
+						record.getComment(), record.getUpdatedAt()))
+				.toList();
 	}
 
 }

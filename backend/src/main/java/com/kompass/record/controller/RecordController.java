@@ -1,11 +1,13 @@
 package com.kompass.record.controller;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import jakarta.validation.Valid;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -24,6 +26,11 @@ class RecordController {
 
 	RecordController(RecordService recordService) {
 		this.recordService = recordService;
+	}
+
+	@GetMapping("/api/plans/{planId}/records")
+	List<RecordResponse> list(@AuthenticationPrincipal LoginUser user, @PathVariable Long planId) {
+		return recordService.list(user, planId);
 	}
 
 	@PutMapping("/api/plans/{planId}/records/{date}")

@@ -27,11 +27,14 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.kompass.global.error.BusinessException;
 import com.kompass.global.error.ErrorCode;
+import com.kompass.global.security.LoginUser;
 import com.kompass.record.dto.RecordResponse;
 import com.kompass.record.dto.SaveRecordRequest;
 import com.kompass.support.IntegrationTest;
+import com.kompass.user.domain.UserRole;
+import com.kompass.user.domain.UserStatus;
 
-/** 하루 기록 저장을 서비스에서 시험한다. 오늘은 2026-11-24(한국)이다. */
+/** 하루 기록 저장과 조회를 서비스에서 시험한다. 오늘은 2026-11-24(한국)이다. */
 @IntegrationTest
 class RecordServiceTest {
 
@@ -133,6 +136,34 @@ class RecordServiceTest {
 		}
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM daily_records", Integer.class)).isOne();
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM task_scores", Integer.class)).isEqualTo(2);
+	}
+
+	@Test
+	void 조회는_기록이_있는_날만_날짜순으로_준다() {
+		service.save(userId, planId, TODAY, request(5, 6, "오늘"));
+		service.save(userId, planId, TODAY.minusDays(1), request(1, 2, "어제"));
+
+		List<RecordResponse> records = service.list(loginUser(), planId);
+
+		assertThat(records).extracting(RecordResponse::date).containsExactly(TODAY.minusDays(1), TODAY);
+		assertThat(records.getFirst().scores()).containsExactly(new RecordResponse.Score(tasks.get(0), 1),
+				new RecordResponse.Score(tasks.get(1), 2));
+		assertThat(records.getFirst().comment()).isEqualTo("어제");
+	}
+
+	@Test
+	void 다른_피코칭자는_조회할_수_없다() {
+		LoginUser other = new LoginUser(jdbc.queryForObject("""
+				INSERT INTO users (role, status, real_name, provider, provider_user_id, created_at, updated_at)
+				VALUES ('COACHEE', 'ACTIVE', '이서준', 'KAKAO', gen_random_uuid()::text, now(), now()) RETURNING id""",
+				Long.class), UserRole.COACHEE, UserStatus.ACTIVE);
+
+		assertThatThrownBy(() -> service.list(other, planId)).isInstanceOfSatisfying(BusinessException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.NOT_FOUND));
+	}
+
+	private LoginUser loginUser() {
+		return new LoginUser(userId, UserRole.COACHEE, UserStatus.ACTIVE);
 	}
 
 	private SaveRecordRequest request(int first, int second, String comment) {

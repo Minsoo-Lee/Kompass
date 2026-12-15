@@ -20,6 +20,8 @@ public interface DailyRecordRepository extends JpaRepository<DailyRecord, Long> 
 
 	long countByPlanIdAndDeletedAtIsNull(Long planId);
 
+	List<DailyRecord> findByPlanIdAndDeletedAtIsNullOrderByRecordDateAsc(Long planId);
+
 	/** 계획마다 기록한 날 수. 기록이 없는 계획은 결과에 없다. */
 	@Query("""
 			SELECT r.planId AS planId, COUNT(r) AS days FROM DailyRecord r

@@ -107,9 +107,14 @@ public class PlanService {
 	/** 계획 하나. 코치는 모든 계획을, 피코칭자는 자기 계획만 본다. 남의 계획은 있다는 것도 알리지 않게 404다. */
 	@Transactional(readOnly = true)
 	public PlanResponse get(LoginUser user, Long planId) {
+		return assembler.assemble(findReadable(user, planId));
+	}
+
+	/** 본인 또는 코치가 볼 수 있는 계획. 다른 피코칭자의 계획이나 없는 계획은 404다. */
+	@Transactional(readOnly = true)
+	public Plan findReadable(LoginUser user, Long planId) {
 		return planRepository.findByIdAndDeletedAtIsNull(planId)
 				.filter(plan -> user.role() == UserRole.COACH || plan.getUserId().equals(user.id()))
-				.map(assembler::assemble)
 				.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
 	}
 

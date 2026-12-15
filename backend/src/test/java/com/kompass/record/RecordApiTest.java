@@ -33,7 +33,7 @@ import com.kompass.global.error.ErrorCode;
 import com.kompass.global.security.AccessTokenProvider;
 import com.kompass.support.IntegrationTest;
 
-/** 하루 기록 저장 API를 실제 토큰으로 시험한다. 오늘은 2026-11-24(한국)이다. */
+/** 하루 기록 저장과 조회 API를 실제 토큰으로 시험한다. 오늘은 2026-11-24(한국)이다. */
 @IntegrationTest
 class RecordApiTest {
 
@@ -274,6 +274,76 @@ class RecordApiTest {
 				.andExpect(jsonPath("$[?(@.id == " + third + ")].recordedDays").value(0));
 	}
 
+	@Test
+	void 기록을_날짜순으로_주고_점수는_할_일_순서다() throws Exception {
+		long planId = plan(me, "APPROVED", "2026-11-20");
+		// id 순서와 position 순서를 다르게 만든다
+		long second = task(planId, 2);
+		long first = task(planId, 1);
+		save(me, planId, TODAY, body(List.of(second, first), List.of(9, 1), "오늘")).andExpect(status().isOk());
+		setNow("2026-11-24T10:00:00+09:00");
+		save(me, planId, "2026-11-23", body(List.of(first, second), List.of(3, 4), "어제")).andExpect(status().isOk());
+		long deleted = record(planId, "2026-11-21");
+		jdbc.update("UPDATE daily_records SET deleted_at = now() WHERE id = ?", deleted);
+		record(plan(me, "COMPLETED", "2026-09-01"), "2026-09-01");
+
+		read(me, "/api/plans/" + planId + "/records")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$", hasSize(2)))
+				.andExpect(jsonPath("$[0].date").value("2026-11-23"))
+				.andExpect(jsonPath("$[0].scores", hasSize(2)))
+				.andExpect(jsonPath("$[0].scores[0].taskId").value(first))
+				.andExpect(jsonPath("$[0].scores[0].score").value(3))
+				.andExpect(jsonPath("$[0].scores[1].taskId").value(second))
+				.andExpect(jsonPath("$[0].scores[1].score").value(4))
+				.andExpect(jsonPath("$[0].comment").value("어제"))
+				.andExpect(jsonPath("$[0].updatedAt").value("2026-11-24T10:00:00+09:00"))
+				.andExpect(jsonPath("$[1].date").value(TODAY))
+				.andExpect(jsonPath("$[1].scores[0].taskId").value(first))
+				.andExpect(jsonPath("$[1].scores[0].score").value(1))
+				.andExpect(jsonPath("$[1].scores[1].taskId").value(second))
+				.andExpect(jsonPath("$[1].scores[1].score").value(9))
+				.andExpect(jsonPath("$[1].comment").value("오늘"))
+				.andExpect(jsonPath("$[1].updatedAt").value("2026-11-24T09:30:00+09:00"));
+	}
+
+	@Test
+	void 기록이_없는_계획은_빈_배열이다() throws Exception {
+		long planId = plan(me, "PENDING", null);
+		tasks(planId, 1);
+
+		read(me, "/api/plans/" + planId + "/records")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$", hasSize(0)));
+	}
+
+	@Test
+	void 코치는_피코칭자의_기록을_볼_수_있다() throws Exception {
+		long planId = plan(me, "APPROVED", "2026-11-20");
+		List<Long> tasks = tasks(planId, 1);
+		save(me, planId, TODAY, body(tasks, List.of(6), "한마디")).andExpect(status().isOk());
+
+		read(user("COACH"), "/api/plans/" + planId + "/records")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$", hasSize(1)))
+				.andExpect(jsonPath("$[0].scores[0].score").value(6))
+				.andExpect(jsonPath("$[0].comment").value("한마디"));
+	}
+
+	@Test
+	void 남의_계획이나_지운_계획이나_없는_계획의_기록은_404다() throws Exception {
+		long others = plan(user("COACHEE"), "APPROVED", "2026-11-20");
+		record(others, "2026-11-23");
+		long deleted = plan(me, "APPROVED", "2026-11-20");
+		record(deleted, "2026-11-23");
+		jdbc.update("UPDATE plans SET deleted_at = now() WHERE id = ?", deleted);
+
+		expectError(read(me, "/api/plans/" + others + "/records"), ErrorCode.NOT_FOUND);
+		expectError(read(me, "/api/plans/" + deleted + "/records"), ErrorCode.NOT_FOUND);
+		expectError(read(user("COACH"), "/api/plans/" + deleted + "/records"), ErrorCode.NOT_FOUND);
+		expectError(read(me, "/api/plans/" + (others + deleted + 1000) + "/records"), ErrorCode.NOT_FOUND);
+	}
+
 	private ResultActions save(long userId, long planId, String date, String json) throws Exception {
 		return mockMvc.perform(put("/api/plans/" + planId + "/records/" + date)
 				.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessTokenProvider.issue(userId))
@@ -318,10 +388,16 @@ class RecordApiTest {
 				.toList();
 	}
 
-	private void record(long planId, String date) {
-		jdbc.update("""
+	private long record(long planId, String date) {
+		return jdbc.queryForObject("""
 				INSERT INTO daily_records (plan_id, record_date, comment, created_at, updated_at)
-				VALUES (?, ?, '한마디', now(), now())""", planId, LocalDate.parse(date));
+				VALUES (?, ?, '한마디', now(), now()) RETURNING id""", Long.class, planId, LocalDate.parse(date));
+	}
+
+	private long task(long planId, int position) {
+		return jdbc.queryForObject("""
+				INSERT INTO plan_tasks (plan_id, position, title, created_at, updated_at)
+				VALUES (?, ?, '할 일', now(), now()) RETURNING id""", Long.class, planId, position);
 	}
 
 	private long user(String role) {
