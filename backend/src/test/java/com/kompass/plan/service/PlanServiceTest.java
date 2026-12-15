@@ -3,6 +3,7 @@ package com.kompass.plan.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.ArgumentMatchers.any;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -29,6 +30,7 @@ import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.kompass.global.error.BusinessException;
@@ -64,7 +66,7 @@ class PlanServiceTest {
 	@Autowired
 	private PlanRepository planRepository;
 
-	@Autowired
+	@MockitoSpyBean
 	private UserRepository userRepository;
 
 	@Autowired
@@ -392,6 +394,18 @@ class PlanServiceTest {
 		jdbc.update("UPDATE plans SET deleted_at = now() WHERE id = ?", deleted);
 
 		assertThat(service.pending()).isEmpty();
+	}
+
+	@Test
+	void 승인_대기_목록을_읽는_사이에_사용자가_지워지면_그_계획은_뺀다() {
+		long stays = coachee();
+		long stayPlan = plan(stays, "PENDING", null);
+		plan(coachee(), "PENDING", null);
+		// 계획을 읽은 뒤 사용자 행이 지워진 경우: 사용자 조회에서 한 명만 돌아온다
+		Mockito.doReturn(List.of(userRepository.findById(stays).orElseThrow()))
+				.when(userRepository).findAllById(any());
+
+		assertThat(service.pending()).extracting(PendingPlanResponse::planId).containsExactly(stayPlan);
 	}
 
 	@ParameterizedTest

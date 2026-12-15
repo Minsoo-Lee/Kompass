@@ -125,6 +125,8 @@ public class PlanService {
 		Map<Long, User> users = userRepository.findAllById(plans.stream().map(Plan::getUserId).distinct().toList())
 				.stream().collect(Collectors.toMap(User::getId, Function.identity()));
 		return plans.stream()
+				// 두 읽기 사이에 탈퇴나 가입 거절로 사용자 행이 지워진 계획은 뺀다
+				.filter(plan -> users.containsKey(plan.getUserId()))
 				.map(plan -> new PendingPlanResponse(plan.getId(), plan.getUserId(),
 						users.get(plan.getUserId()).getRealName(), plan.getGoal(), plan.getDurationWeeks(),
 						tasks.getOrDefault(plan.getId(), List.of()), plan.getSubmittedAt(),
