@@ -1,6 +1,7 @@
 package com.kompass.global.entity;
 
 import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.EntityListeners;
@@ -23,6 +24,15 @@ public abstract class TimeBaseEntity {
 	@LastModifiedDate
 	@Column(name = "updated_at", nullable = false)
 	private OffsetDateTime updatedAt;
+
+	/**
+	 * 바뀐 칸이 없어도 고친 시각을 새로 찍는다. 같은 내용으로 다시 저장할 때 부른다.
+	 * 시각은 부르는 쪽이 Clock 빈에서 구해 넘긴다.
+	 */
+	// @LastModifiedDate는 Hibernate가 바뀐 칸을 찾아 UPDATE할 때만 채워진다. 여기서 값을 바꿔 UPDATE가 나가게 한다
+	public void touch(OffsetDateTime now) {
+		this.updatedAt = now.truncatedTo(ChronoUnit.MICROS);
+	}
 
 	public OffsetDateTime getCreatedAt() {
 		return createdAt;

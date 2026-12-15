@@ -75,6 +75,22 @@ class EntityTest {
 	}
 
 	@Test
+	void touch하면_바뀐_칸이_없어도_updated_at이_바뀐다() {
+		Long id = save().getId();
+		setNow(LATER);
+
+		transaction.executeWithoutResult(status -> {
+			EntitySample sample = entityManager.find(EntitySample.class, id);
+			sample.rename("old");
+			sample.touch(OffsetDateTime.now(clock));
+		});
+
+		EntitySample found = find(id);
+		assertThat(found.getCreatedAt()).isEqualTo(CREATED);
+		assertThat(found.getUpdatedAt()).isEqualTo(LATER);
+	}
+
+	@Test
 	void 소프트_삭제는_행을_남기고_deleted_at을_채운다() {
 		Long id = save().getId();
 		// 반올림하면 .000001이 되는 시각

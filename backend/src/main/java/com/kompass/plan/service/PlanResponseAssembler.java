@@ -3,6 +3,9 @@ package com.kompass.plan.service;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
@@ -12,6 +15,8 @@ import com.kompass.plan.dto.PlanResponse;
 import com.kompass.plan.dto.PlanSummaryResponse;
 import com.kompass.plan.repository.PlanRejectionRepository;
 import com.kompass.plan.repository.PlanTaskRepository;
+import com.kompass.record.repository.DailyRecordRepository;
+import com.kompass.record.repository.DailyRecordRepository.RecordedDays;
 
 /** 계획 응답(Plan, PlanSummary)을 만드는 유일한 곳. 트랜잭션 안에서 부른다. */
 @Component
@@ -21,12 +26,15 @@ public class PlanResponseAssembler {
 
 	private final PlanRejectionRepository planRejectionRepository;
 
+	private final DailyRecordRepository dailyRecordRepository;
+
 	private final Clock clock;
 
 	PlanResponseAssembler(PlanTaskRepository planTaskRepository, PlanRejectionRepository planRejectionRepository,
-			Clock clock) {
+			DailyRecordRepository dailyRecordRepository, Clock clock) {
 		this.planTaskRepository = planTaskRepository;
 		this.planRejectionRepository = planRejectionRepository;
+		this.dailyRecordRepository = dailyRecordRepository;
 		this.clock = clock;
 	}
 
@@ -38,7 +46,8 @@ public class PlanResponseAssembler {
 				? (int) ChronoUnit.DAYS.between(plan.getStartDate(), today) + 1
 				: null;
 		return new PlanResponse(plan.getId(), plan.getGoal(), plan.getDurationWeeks(), plan.getDurationWeeks() * 7,
-				phase, plan.getStartDate(), plan.getEndDate(), dayNumber, recordedDays(plan),
+				phase, plan.getStartDate(), plan.getEndDate(), dayNumber,
+				(int) dailyRecordRepository.countByPlanIdAndDeletedAtIsNull(plan.getId()),
 				planTaskRepository.findByPlanIdAndDeletedAtIsNullOrderByPositionAsc(plan.getId()).stream()
 						.map(task -> new PlanResponse.Task(task.getId(), task.getPosition(), task.getTitle()))
 						.toList(),
@@ -50,14 +59,20 @@ public class PlanResponseAssembler {
 				null, null, plan.getApprovedAt(), plan.getStoppedAt(), plan.getCreatedAt());
 	}
 
-	public PlanSummaryResponse summarize(Plan plan) {
-		return new PlanSummaryResponse(plan.getId(), plan.getGoal(), plan.getDurationWeeks(),
-				plan.phase(LocalDate.now(clock)), plan.getStartDate(), plan.getEndDate(), recordedDays(plan));
-	}
-
-	// TODO(4단계): daily_records에서 이 계획의 기록한 날 수를 센다
-	private int recordedDays(Plan plan) {
-		return 0;
+	/** 계획 여러 개의 요약. 기록한 날 수는 계획 수와 상관없이 쿼리 한 번으로 센다. 순서는 받은 대로다. */
+	public List<PlanSummaryResponse> summarize(List<Plan> plans) {
+		if (plans.isEmpty()) {
+			return List.of();
+		}
+		LocalDate today = LocalDate.now(clock);
+		Map<Long, Long> recordedDays = dailyRecordRepository
+				.countByPlanIds(plans.stream().map(Plan::getId).toList()).stream()
+				.collect(Collectors.toMap(RecordedDays::getPlanId, RecordedDays::getDays));
+		return plans.stream()
+				.map(plan -> new PlanSummaryResponse(plan.getId(), plan.getGoal(), plan.getDurationWeeks(),
+						plan.phase(today), plan.getStartDate(), plan.getEndDate(),
+						recordedDays.getOrDefault(plan.getId(), 0L).intValue()))
+				.toList();
 	}
 
 }

@@ -1,6 +1,7 @@
 package com.kompass.plan.service;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -30,6 +31,7 @@ import com.kompass.plan.dto.RejectPlanRequest;
 import com.kompass.plan.repository.PlanRejectionRepository;
 import com.kompass.plan.repository.PlanRepository;
 import com.kompass.plan.repository.PlanTaskRepository;
+import com.kompass.record.repository.DailyRecordRepository;
 import com.kompass.user.domain.User;
 import com.kompass.user.domain.UserRole;
 import com.kompass.user.repository.UserRepository;
@@ -46,12 +48,16 @@ public class PlanService {
 
 	private final PlanRejectionRepository planRejectionRepository;
 
+	private final DailyRecordRepository dailyRecordRepository;
+
 	private final PlanResponseAssembler assembler;
 
 	private final Clock clock;
 
 	PlanService(UserRepository userRepository, PlanRepository planRepository, PlanTaskRepository planTaskRepository,
-			PlanRejectionRepository planRejectionRepository, PlanResponseAssembler assembler, Clock clock) {
+			PlanRejectionRepository planRejectionRepository, DailyRecordRepository dailyRecordRepository,
+			PlanResponseAssembler assembler, Clock clock) {
+		this.dailyRecordRepository = dailyRecordRepository;
 		this.planRejectionRepository = planRejectionRepository;
 		this.userRepository = userRepository;
 		this.planRepository = planRepository;
@@ -85,18 +91,17 @@ public class PlanService {
 		PlanResponse plan = planRepository.findFirstByUserIdAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(userId)
 				.map(assembler::assemble)
 				.orElse(null);
-		// TODO(4단계): 진행 중이면 오늘 기록이 있는지 본다. 다른 단계에서는 늘 false다
-		return new CurrentPlanResponse(plan, false);
+		// 진행 중일 때만 오늘 기록이 있는지 본다. 다른 단계에서는 늘 false다
+		boolean todayRecorded = plan != null && plan.phase() == PlanPhase.IN_PROGRESS
+				&& dailyRecordRepository.existsByPlanIdAndRecordDateAndDeletedAtIsNull(plan.id(), LocalDate.now(clock));
+		return new CurrentPlanResponse(plan, todayRecorded);
 	}
 
 	/** 내 지난 계획(완료, 중단). 최근 것이 먼저다. */
 	@Transactional(readOnly = true)
 	public List<PlanSummaryResponse> history(Long userId) {
-		return planRepository
-				.findByUserIdAndStatusInAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(userId, PlanStatus.FINISHED)
-				.stream()
-				.map(assembler::summarize)
-				.toList();
+		return assembler.summarize(planRepository
+				.findByUserIdAndStatusInAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(userId, PlanStatus.FINISHED));
 	}
 
 	/** 계획 하나. 코치는 모든 계획을, 피코칭자는 자기 계획만 본다. 남의 계획은 있다는 것도 알리지 않게 404다. */

@@ -129,8 +129,7 @@ class InitMigrationTest {
 				WHERE table_schema = 'public' AND is_nullable = 'YES' AND column_name <> 'deleted_at'
 				AND table_name <> 'flyway_schema_history'""", String.class))
 				.containsExactlyInAnyOrder("users.real_name", "users.name_created_at", "users.approved_at", "users.apple_refresh_token",
-						"plans.approved_at", "plans.start_date", "plans.end_date", "plans.stopped_at",
-						"daily_records.comment");
+						"plans.approved_at", "plans.start_date", "plans.end_date", "plans.stopped_at");
 	}
 
 	@ParameterizedTest
@@ -320,7 +319,7 @@ class InitMigrationTest {
 	}
 
 	private long insertRecord(long planId, String date) {
-		return insert("daily_records", "plan_id, record_date", planId + ", '" + date + "'");
+		return insert("daily_records", "plan_id, record_date, comment", planId + ", '" + date + "', 'c'");
 	}
 
 	private void insertScore(long recordId, long taskId, int score) {
