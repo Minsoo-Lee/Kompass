@@ -200,7 +200,7 @@ function PlanCard({ current: { plan, todayRecorded }, yesterdayRecorded, busy, o
             </View>
           )}
           <AppButton
-            label="고쳐서 다시 내기"
+            label="고쳐서 다시 제출하기"
             onPress={() => router.push({ pathname: '/plan-edit', params: { planId: String(plan.id) } })}
           />
         </Card>

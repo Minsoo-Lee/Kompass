@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, TextInput, View } from 'react-native';
 
 import { ApiError, RETRY_LATER_MESSAGE } from '@/api/client';
 import { approvePlan, getPendingPlans, rejectPlan } from '@/api/plans';
@@ -120,7 +120,7 @@ export default function PlanApprovalScreen() {
           plans.map((plan) => (
             <View key={plan.planId} style={styles.card}>
               <AppText style={styles.name}>{plan.realName}</AppText>
-              {plan.resubmitted && <AppText style={styles.badge}>고쳐서 다시 낸 계획</AppText>}
+              {plan.resubmitted && <AppText style={styles.badge}>고쳐서 다시 제출한 계획</AppText>}
               <AppText>{formatSubmittedAt(plan.submittedAt)} 제출</AppText>
               <AppText style={styles.label}>목표</AppText>
               <AppText>{plan.goal}</AppText>
@@ -160,7 +160,16 @@ export default function PlanApprovalScreen() {
                       <AppButton
                         label="반려 보내기"
                         disabled={busy || reason.trim() === ''}
-                        onPress={() => void handle(plan.planId, () => rejectPlan(plan.planId, reason.trim()))}
+                        onPress={() =>
+                          Alert.alert('계획을 반려할까요?', '적은 사유가 피코칭자에게 전해져요.', [
+                            { text: '취소', style: 'cancel' },
+                            {
+                              text: '반려',
+                              style: 'destructive',
+                              onPress: () => void handle(plan.planId, () => rejectPlan(plan.planId, reason.trim())),
+                            },
+                          ])
+                        }
                       />
                     </View>
                   </View>

@@ -225,7 +225,7 @@ export default function PlanEditScreen() {
             {error}
           </AppText>
         )}
-        <AppButton label={isEdit ? '다시 내기' : '내기'} disabled={busy || !filled} onPress={() => void submit()} />
+        <AppButton label={isEdit ? '다시 제출하기' : '제출하기'} disabled={busy || !filled} onPress={() => void submit()} />
       </View>
     </Screen>
   );
