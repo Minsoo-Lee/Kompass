@@ -225,6 +225,7 @@ function PlanCard({ current: { plan, todayRecorded }, yesterdayRecorded, busy, o
             onPress={() => router.push({ pathname: '/today-record', params: { day: 'today' } })}
           />
           <YesterdayButton recorded={yesterdayRecorded} />
+          <AppButton label="내 기록 보기" onPress={() => router.push('/my-records')} />
           <AppButton label="계획 중단" disabled={busy} onPress={() => onStop(plan)} />
         </Card>
       );
@@ -235,6 +236,7 @@ function PlanCard({ current: { plan, todayRecorded }, yesterdayRecorded, busy, o
           <AppText>지난 기간을 돌아보며 복기를 써 주세요.</AppText>
           <AppButton label="복기 쓰기" onPress={() => router.push('/review-write')} />
           <YesterdayButton recorded={yesterdayRecorded} />
+          <AppButton label="내 기록 보기" onPress={() => router.push('/my-records')} />
         </Card>
       );
     case 'CHEER_PENDING':
@@ -242,6 +244,7 @@ function PlanCard({ current: { plan, todayRecorded }, yesterdayRecorded, busy, o
         <Card title="코치의 응원을 기다리고 있어요">
           <Goal plan={plan} />
           <AppText>복기를 잘 받았어요. 코치가 곧 응원글을 남겨요.</AppText>
+          <AppButton label="내 기록 보기" onPress={() => router.push('/my-records')} />
         </Card>
       );
     case 'COMPLETED':
