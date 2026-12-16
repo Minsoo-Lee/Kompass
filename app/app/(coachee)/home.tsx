@@ -4,9 +4,11 @@ import { ActivityIndicator, Alert, AppState, RefreshControl, StyleSheet, View } 
 
 import { ApiError, RETRY_LATER_MESSAGE } from '@/api/client';
 import { getCurrentPlan, stopPlan } from '@/api/plans';
+import { getRecords } from '@/api/records';
 import { AppButton } from '@/components/AppButton';
 import { AppText } from '@/components/AppText';
 import { Screen } from '@/components/Screen';
+import { addDays, koreaToday } from '@/koreaDate';
 import { colors } from '@/theme/colors';
 import type { CurrentPlanResponse, Plan } from '@/types/plan';
 
@@ -24,9 +26,19 @@ function formatDate(date: string | null): string {
   return m ? `${Number(m[1])}월 ${Number(m[2])}일` : '';
 }
 
+/** 어제 기록 버튼을 보일 계획인지. 진행 중이면 둘째 날부터, 복기 대기면 종료일 다음날만 (F15). */
+function showsYesterday(plan: Plan | null): plan is Plan {
+  if (plan?.phase === 'IN_PROGRESS') {
+    return plan.dayNumber !== null && plan.dayNumber > 1;
+  }
+  return plan?.phase === 'REVIEW_PENDING' && addDays(koreaToday(), -1) === plan.endDate;
+}
+
 /** 피코칭자 홈. 계획 단계(phase)에 맞는 카드 하나를 보여 준다 (API 명세 5장 홈 카드 표). */
 export default function HomeScreen() {
   const [current, setCurrent] = useState<CurrentPlanResponse | null>(null);
+  // 어제 기록이 있는지. 어제 버튼을 보이지 않을 때는 null
+  const [yesterdayRecorded, setYesterdayRecorded] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   // 화면이 다시 그려지기 전에 두 번 눌러도 한 번만 보낸다
   const busyRef = useRef(false);
@@ -39,8 +51,14 @@ export default function HomeScreen() {
     const seq = ++loadSeq.current;
     try {
       const next = await getCurrentPlan();
+      let recorded: boolean | null = null;
+      if (showsYesterday(next.plan)) {
+        const yesterday = addDays(koreaToday(), -1);
+        recorded = (await getRecords(next.plan.id)).some((r) => r.date === yesterday);
+      }
       if (seq === loadSeq.current) {
         setCurrent(next);
+        setYesterdayRecorded(recorded);
       }
     } catch (e) {
       if (seq === loadSeq.current) {
@@ -138,7 +156,7 @@ export default function HomeScreen() {
             <AppButton label="다시 시도" onPress={retry} />
           )
         ) : (
-          <PlanCard current={current} busy={busy} onStop={confirmStop} />
+          <PlanCard current={current} yesterdayRecorded={yesterdayRecorded} busy={busy} onStop={confirmStop} />
         )}
         <AppButton label="설정" onPress={() => router.push('/settings')} />
       </View>
@@ -148,11 +166,12 @@ export default function HomeScreen() {
 
 type PlanCardProps = {
   current: CurrentPlanResponse;
+  yesterdayRecorded: boolean | null;
   busy: boolean;
   onStop: (plan: Plan) => void;
 };
 
-function PlanCard({ current: { plan, todayRecorded }, busy, onStop }: PlanCardProps) {
+function PlanCard({ current: { plan, todayRecorded }, yesterdayRecorded, busy, onStop }: PlanCardProps) {
   if (plan === null || plan.phase === 'STOPPED') {
     return (
       <Card title="아직 계획이 없어요">
@@ -201,7 +220,11 @@ function PlanCard({ current: { plan, todayRecorded }, busy, onStop }: PlanCardPr
             {plan.totalDays}일 중 {plan.dayNumber}일째
           </AppText>
           <AppText>기록한 날 {plan.recordedDays}일</AppText>
-          {!todayRecorded && <AppButton label="오늘 기록하기" onPress={() => router.push('/today-record')} />}
+          <AppButton
+            label={todayRecorded ? '오늘 기록 수정하기' : '오늘 기록하기'}
+            onPress={() => router.push({ pathname: '/today-record', params: { day: 'today' } })}
+          />
+          <YesterdayButton recorded={yesterdayRecorded} />
           <AppButton label="계획 중단" disabled={busy} onPress={() => onStop(plan)} />
         </Card>
       );
@@ -211,6 +234,7 @@ function PlanCard({ current: { plan, todayRecorded }, busy, onStop }: PlanCardPr
           <Goal plan={plan} />
           <AppText>지난 기간을 돌아보며 복기를 써 주세요.</AppText>
           <AppButton label="복기 쓰기" onPress={() => router.push('/review-write')} />
+          <YesterdayButton recorded={yesterdayRecorded} />
         </Card>
       );
     case 'CHEER_PENDING':
@@ -229,6 +253,19 @@ function PlanCard({ current: { plan, todayRecorded }, busy, onStop }: PlanCardPr
         </Card>
       );
   }
+}
+
+/** recorded가 null이면 어제 버튼을 보이지 않는다. */
+function YesterdayButton({ recorded }: { recorded: boolean | null }) {
+  if (recorded === null) {
+    return null;
+  }
+  return (
+    <AppButton
+      label={recorded ? '어제 기록 수정하기' : '어제 기록하기'}
+      onPress={() => router.push({ pathname: '/today-record', params: { day: 'yesterday' } })}
+    />
+  );
 }
 
 function Card({ title, children }: { title: string; children: ReactNode }) {

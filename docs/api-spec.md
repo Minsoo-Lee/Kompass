@@ -463,6 +463,9 @@ PRD, 화면 설계, DB 설계를 기준으로 만든 API 명세다. 버전 1은 
 | `CHEER_PENDING` | 응원 대기 |
 | `COMPLETED` | 응원글 도착, 새 계획 쓰기 |
 
+- 오늘 버튼: `IN_PROGRESS`이면 늘 보인다. `todayRecorded`가 false면 "오늘 기록하기", true면 "오늘 기록 수정하기" (F15, 2026.12.16)
+- 어제 버튼: `IN_PROGRESS`이고 `dayNumber` > 1일 때, 또는 `REVIEW_PENDING`이고 어제가 종료일일 때만 보인다. 어제 기록이 없으면 "어제 기록하기", 있으면 "어제 기록 수정하기". 어제 기록이 있는지는 `GET /api/plans/{planId}/records`로 본다 (F15, 2026.12.16)
+
 ### `GET /api/plans`
 
 지난 계획 화면의 목록. 끝났거나 중단한 내 계획들을 가져온다.
