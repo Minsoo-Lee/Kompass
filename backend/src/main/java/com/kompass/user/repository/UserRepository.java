@@ -1,6 +1,7 @@
 package com.kompass.user.repository;
 
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -11,6 +12,7 @@ import org.springframework.data.repository.query.Param;
 
 import com.kompass.user.domain.SocialProvider;
 import com.kompass.user.domain.User;
+import com.kompass.user.domain.UserRole;
 import com.kompass.user.domain.UserStatus;
 
 /** 사용자를 DB에서 찾고 넣는다. */
@@ -21,6 +23,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
 	Optional<User> findByProviderAndProviderUserIdAndDeletedAtIsNull(SocialProvider provider, String providerUserId);
 
 	List<User> findByStatusAndDeletedAtIsNullOrderByNameCreatedAtAscIdAsc(UserStatus status);
+
+	List<User> findByRoleAndStatusInAndDeletedAtIsNull(UserRole role, Collection<UserStatus> statuses);
+
+	Optional<User> findByIdAndRoleAndStatusInAndDeletedAtIsNull(Long id, UserRole role, Collection<UserStatus> statuses);
 
 	/** 이 트랜잭션이 끝날 때까지 사용자 행이 지워지지 않게 잡는다. 이미 지운 사용자면 비어 있다. */
 	// KEY SHARE는 행 삭제만 막는다. 실명 입력이나 가입 승인은 기다리게 하지 않는다

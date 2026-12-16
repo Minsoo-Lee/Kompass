@@ -2,7 +2,6 @@ package com.kompass.plan.service;
 
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -41,12 +40,8 @@ public class PlanResponseAssembler {
 	public PlanResponse assemble(Plan plan) {
 		LocalDate today = LocalDate.now(clock);
 		PlanPhase phase = plan.phase(today);
-		// 진행 중일 때만 몇째 날인지 준다. 시작일이 1일째다
-		Integer dayNumber = phase == PlanPhase.IN_PROGRESS
-				? (int) ChronoUnit.DAYS.between(plan.getStartDate(), today) + 1
-				: null;
 		return new PlanResponse(plan.getId(), plan.getGoal(), plan.getDurationWeeks(), plan.getDurationWeeks() * 7,
-				phase, plan.getStartDate(), plan.getEndDate(), dayNumber,
+				phase, plan.getStartDate(), plan.getEndDate(), plan.dayNumber(today),
 				(int) dailyRecordRepository.countByPlanIdAndDeletedAtIsNull(plan.getId()),
 				planTaskRepository.findByPlanIdAndDeletedAtIsNullOrderByPositionAsc(plan.getId()).stream()
 						.map(task -> new PlanResponse.Task(task.getId(), task.getPosition(), task.getTitle()))

@@ -749,6 +749,9 @@ PRD, 화면 설계, DB 설계를 기준으로 만든 API 명세다. 버전 1은 
 | `NO_PLAN` | 계획 작성 전 | 계획 없음, 최근 계획 phase REJECTED, COMPLETED, STOPPED |
 
 - 순서: 코치가 할 일이 있는 사람이 먼저다 (F20). SIGNUP_PENDING, PLAN_PENDING, CHEER_PENDING을 오래 기다린 순으로, 그다음 IN_PROGRESS, NO_PLAN을 이름순으로
+  - 기다리기 시작한 시각: SIGNUP_PENDING은 실명을 제출한 시각, PLAN_PENDING은 계획을 제출한 시각, CHEER_PENDING은 복기를 쓴 시각이다. 시각이 없으면 기다리는 묶음의 맨 뒤에 둔다 (2026.12.16)
+  - 이름순: 글자 하나씩 비교한다. 한글, 영문 대문자, 영문 소문자, 그 밖의 글자(숫자, 띄어쓰기, 기호) 순이고, 같은 묶음 안은 유니코드 순(한글은 가나다순)이다. 앞 글자가 모두 같으면 짧은 이름이 앞이다 (2026.12.16)
+  - 시각이나 이름이 같으면 사용자 id 순이다 (2026.12.16)
 
 ### `GET /api/coach/coachees/{userId}`
 

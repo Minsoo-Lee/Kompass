@@ -2,6 +2,7 @@ package com.kompass.plan.domain;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -98,6 +99,11 @@ public class Plan extends SoftDeleteEntity {
 
 	public PlanPhase phase(LocalDate today) {
 		return PlanPhase.of(status, startDate, endDate, today);
+	}
+
+	/** 진행 중일 때만 몇째 날인지 준다. 시작일이 1일째다. 다른 단계에서는 null이다. */
+	public Integer dayNumber(LocalDate today) {
+		return phase(today) == PlanPhase.IN_PROGRESS ? (int) ChronoUnit.DAYS.between(startDate, today) + 1 : null;
 	}
 
 	public Long getId() {

@@ -44,3 +44,29 @@
 ### 미룬 것
 
 - **검수 선택 항목:** 지운 task_score가 빠지는지 보는 테스트, 쿼리가 3번인지 세는 테스트는 넣지 않았다. v1에는 점수를 지우는 경로가 없다. 4단계 code-review 때 다시 본다. (`{test}/record/RecordApiTest.java`)
+
+## 4-3 (2026-12-16)
+
+`GET /api/coach/coachees`, `GET /api/coach/coachees/{userId}`를 만들었다.
+
+### 정한 것
+
+문서와 다르게 만든 것: 없음
+
+문서에 없어 새로 정한 것 (모두 민수 확인):
+
+- **응원 대기의 기다린 시각:** 복기를 쓴 시각(`reviews.created_at`)이다. 가입 대기는 `name_created_at`, 계획 승인 대기는 `submitted_at`이다. (`{main}/coachee/service/CoacheeService.java`, `{main}/plan/repository/PlanRepository.java`의 `findReviewedAt`)
+- **기다린 시각이 비었을 때:** 기다리는 묶음의 맨 뒤로 보낸다. `name_created_at`이 NULL이거나, REVIEWED인데 복기 행이 없을 때다.
+- **이름순:** 글자 하나씩 비교한다. 묶음 순서는 한글, 영문 대문자(A-Z), 영문 소문자(a-z), 그 밖의 글자(숫자, 띄어쓰기, 기호)다. 같은 묶음 안은 유니코드 순이고(한글 완성형은 가나다순), 앞 글자가 모두 같으면 짧은 이름이 앞이다. 한글 묶음은 `Character.UnicodeScript.HANGUL`이라 낱자모(ㄱ, ㅏ)도 들어가고, "ㄱ"이 "가"보다 앞이다. 실명에 쓰일 일이 드물어 그대로 둔다. (`CoacheeService.compareNames`)
+- **같은 값일 때:** 기다린 시각이나 이름이 같으면 사용자 id 순이다.
+- **상세 404:** 없는 id, 지워진 사용자, 실명 입력 전(NAME_REQUIRED), 코치이면 404 `NOT_FOUND`다. 목록에서 빼는 사람과 같다.
+- **가입 대기 사용자의 상세:** 목록에 나오므로 가입 대기(PENDING) 피코칭자도 상세를 볼 수 있다.
+- **상세의 currentPlan:** 끝나지 않은 계획 중 가장 최근 것이다. 계획은 한 번에 하나라서 문서의 "COMPLETED, STOPPED가 아닌 가장 최근 계획"과 결과가 같다.
+- **dayNumber 계산:** `PlanResponseAssembler`에 있던 식을 `Plan.dayNumber(today)`로 옮겨 목록과 계획 응답이 함께 쓴다. 식은 그대로다. (`{main}/plan/domain/Plan.java`, `{main}/plan/service/PlanResponseAssembler.java`)
+- **쿼리 수:** 목록은 사람 수와 상관없이 3번이다(사용자, 사람마다 최근 계획 `DISTINCT ON`, 복기 시각 IN 절). 테스트는 Hibernate 통계를 그 테스트 안에서만 켰다가 끈다. 테스트를 병렬로 돌리면 숫자가 섞일 수 있다. (`{test}/coachee/service/CoacheeServiceTest.java`)
+
+### 미룬 것
+
+- **복기 시각 쿼리 위치:** `reviews`를 plan 저장소에서 네이티브 쿼리로 읽는다. 5단계에서 복기 저장소를 만들 때 옮긴다. (`{main}/plan/repository/PlanRepository.java`)
+- **검수 선택 항목:** `compareNames`에 이모지, 빈 문자열, 전각 글자를 넣는 단위 테스트는 넣지 않았다. 테스트 변수 이름 `zoeA`, `zoeB`가 id 순서와 반대라 헷갈린다. 4단계 code-review 때 다시 본다. (`{test}/coachee/service/CoacheeServiceTest.java`)
+- **문서 반영:** api-spec 9장의 "이름순"에 위 규칙을 적는 일은 이 메모를 확인한 뒤 노션과 `docs/api-spec.md`에 한다.
