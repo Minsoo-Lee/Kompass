@@ -65,6 +65,13 @@ export default function SignupApprovalScreen() {
     }
   };
 
+  const confirmApprove = (signup: Signup) => {
+    Alert.alert('가입을 승인할까요?', `${signup.realName}님이 앱을 쓸 수 있게 돼요.`, [
+      { text: '취소', style: 'cancel' },
+      { text: '승인', onPress: () => void handle(signup, approveSignup) },
+    ]);
+  };
+
   const confirmReject = (signup: Signup) => {
     Alert.alert('가입을 거절할까요?', `${signup.realName}님의 계정이 지워져요. 되돌릴 수 없어요.`, [
       { text: '취소', style: 'cancel' },
@@ -103,7 +110,7 @@ export default function SignupApprovalScreen() {
               <AppText>{formatRequestedAt(signup.requestedAt)} 요청</AppText>
               <View style={styles.buttons}>
                 <View style={styles.button}>
-                  <AppButton label="승인" disabled={busy} onPress={() => void handle(signup, approveSignup)} />
+                  <AppButton label="승인" disabled={busy} onPress={() => confirmApprove(signup)} />
                 </View>
                 <View style={styles.button}>
                   <AppButton label="거절" disabled={busy} onPress={() => confirmReject(signup)} />

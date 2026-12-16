@@ -180,7 +180,12 @@ export default function PlanApprovalScreen() {
                     <AppButton
                       label="승인"
                       disabled={busy}
-                      onPress={() => void handle(plan.planId, () => approvePlan(plan.planId))}
+                      onPress={() =>
+                        Alert.alert('계획을 승인할까요?', '내일부터 기간이 시작돼요.', [
+                          { text: '취소', style: 'cancel' },
+                          { text: '승인', onPress: () => void handle(plan.planId, () => approvePlan(plan.planId)) },
+                        ])
+                      }
                     />
                   </View>
                   <View style={styles.button}>
