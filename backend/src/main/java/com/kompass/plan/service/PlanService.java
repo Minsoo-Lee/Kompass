@@ -94,7 +94,10 @@ public class PlanService {
 		// 진행 중일 때만 오늘 기록이 있는지 본다. 다른 단계에서는 늘 false다
 		boolean todayRecorded = plan != null && plan.phase() == PlanPhase.IN_PROGRESS
 				&& dailyRecordRepository.existsByPlanIdAndRecordDateAndDeletedAtIsNull(plan.id(), LocalDate.now(clock));
-		return new CurrentPlanResponse(plan, todayRecorded);
+		// 단계는 보지 않는다. 어제가 기간 밖이면 기록이 없어 false다
+		boolean yesterdayRecorded = plan != null && dailyRecordRepository
+				.existsByPlanIdAndRecordDateAndDeletedAtIsNull(plan.id(), LocalDate.now(clock).minusDays(1));
+		return new CurrentPlanResponse(plan, todayRecorded, yesterdayRecorded);
 	}
 
 	/** 내 지난 계획(완료, 중단). 최근 것이 먼저다. */

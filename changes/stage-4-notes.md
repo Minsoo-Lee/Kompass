@@ -160,3 +160,10 @@
 - **복기, 응원글, 지난 계획 보기:** 코치 상세에 5단계에서 붙인다.
 - **화면 확인:** 큰 글자 설정과 TalkBack, VoiceOver 소리는 아이폰 Expo Go와 작은 에뮬레이터에서 직접 본다. 화면 디자인 맞추기는 6단계 점검 무렵에 한다.
 - **복사된 작은 함수 정리:** `messageOf`가 두 군데 더 늘었다. 4단계 code-review 때 함께 본다.
+
+## 4단계 code-review 후속 (2026-12-16)
+
+- **홈 어제 기록:** 앱이 지금 계획을 읽은 뒤 기록을 한 번 더 읽어서, 두 번째 읽기가 실패하면 홈 전체가 오류가 됐다. `GET /api/plans/current`에 `yesterdayRecorded`(어제 날짜의 기록이 있는지, 단계 조건 없음)를 더해 한 번에 읽는다. 노션 API 명세와 `docs/api-spec.md` 7장을 고쳤다(민수 결정). (`{main}/plan/service/PlanService.java`, `{main}/plan/dto/CurrentPlanResponse.java`, `app/app/(coachee)/home.tsx`)
+- **코치 상세 다시 읽기 실패:** 한 번 읽은 뒤 다시 읽기가 실패하면 옛 내용이 그대로 남았다. 실패하면 내용을 비우고 기존 오류 화면을 보인다. (`app/app/(coach)/coachee-detail.tsx`)
+- **그대로 둔 것:** 코치 상세의 복기, 응원글, 지난 계획은 5단계. 상세 읽기 겹침 처리(`loadSeq`)가 없는 것은 그대로 둔다.
+- **확인 때 알게 된 것:** 에뮬레이터 앱이 Expo CLI와 연결이 끊겨(로그 `Cannot connect to Expo CLI`) 고친 코드가 들어가지 않았다. 직접 확인 전에 `npx expo start` 터미널에서 `r`로 앱을 새로 불러온다.

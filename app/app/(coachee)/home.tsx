@@ -4,7 +4,6 @@ import { ActivityIndicator, Alert, AppState, RefreshControl, StyleSheet, View } 
 
 import { ApiError, RETRY_LATER_MESSAGE } from '@/api/client';
 import { getCurrentPlan, stopPlan } from '@/api/plans';
-import { getRecords } from '@/api/records';
 import { AppButton } from '@/components/AppButton';
 import { AppText } from '@/components/AppText';
 import { Screen } from '@/components/Screen';
@@ -51,14 +50,9 @@ export default function HomeScreen() {
     const seq = ++loadSeq.current;
     try {
       const next = await getCurrentPlan();
-      let recorded: boolean | null = null;
-      if (showsYesterday(next.plan)) {
-        const yesterday = addDays(koreaToday(), -1);
-        recorded = (await getRecords(next.plan.id)).some((r) => r.date === yesterday);
-      }
       if (seq === loadSeq.current) {
         setCurrent(next);
-        setYesterdayRecorded(recorded);
+        setYesterdayRecorded(showsYesterday(next.plan) ? next.yesterdayRecorded : null);
       }
     } catch (e) {
       if (seq === loadSeq.current) {

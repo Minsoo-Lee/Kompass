@@ -237,16 +237,18 @@ class RecordApiTest {
 	}
 
 	@Test
-	void 기록하면_recordedDays와_todayRecorded가_바뀐다() throws Exception {
+	void 기록하면_recordedDays와_todayRecorded와_yesterdayRecorded가_바뀐다() throws Exception {
 		long planId = plan(me, "APPROVED", "2026-11-20");
 		List<Long> tasks = tasks(planId, 1);
 		read(me, "/api/plans/current")
 				.andExpect(jsonPath("$.todayRecorded").value(false))
+				.andExpect(jsonPath("$.yesterdayRecorded").value(false))
 				.andExpect(jsonPath("$.plan.recordedDays").value(0));
 
 		save(me, planId, "2026-11-23", body(tasks, List.of(5), "어제")).andExpect(status().isOk());
 		read(me, "/api/plans/current")
 				.andExpect(jsonPath("$.todayRecorded").value(false))
+				.andExpect(jsonPath("$.yesterdayRecorded").value(true))
 				.andExpect(jsonPath("$.plan.recordedDays").value(1));
 
 		save(me, planId, TODAY, body(tasks, List.of(5), "오늘")).andExpect(status().isOk());

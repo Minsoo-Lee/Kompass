@@ -66,6 +66,7 @@ export type PlanSummary = {
 export type CurrentPlanResponse = {
   plan: Plan | null;
   todayRecorded: boolean;
+  yesterdayRecorded: boolean;
 };
 
 /** API 명세 5장 POST /api/plans, PUT /api/plans/{planId}의 본문. */

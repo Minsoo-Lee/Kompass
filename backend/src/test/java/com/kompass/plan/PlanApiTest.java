@@ -245,7 +245,8 @@ class PlanApiTest {
 		read(user("COACHEE", "ACTIVE"), "/api/plans/current")
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.plan").isEmpty())
-				.andExpect(jsonPath("$.todayRecorded").value(false));
+				.andExpect(jsonPath("$.todayRecorded").value(false))
+				.andExpect(jsonPath("$.yesterdayRecorded").value(false));
 	}
 
 	@Test

@@ -51,11 +51,14 @@ export default function CoacheeDetailScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    setError(null);
     try {
       const data = await getCoachee(Number(userId));
       setRecords(hasRecords(data.currentPlan) ? await getRecords(data.currentPlan.id) : []);
       setDetail(data);
     } catch (e) {
+      // 한 번 읽은 뒤 실패해도 옛 내용 대신 오류 화면을 보인다
+      setDetail(null);
       setError(messageOf(e));
     }
   }, [userId]);
@@ -68,7 +71,6 @@ export default function CoacheeDetailScreen() {
   );
 
   const retry = () => {
-    setError(null);
     void load();
   };
 
