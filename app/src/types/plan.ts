@@ -51,6 +51,17 @@ export type Plan = {
   createdAt: string;
 };
 
+/** API 명세 0장의 PlanSummary (지난 계획 요약). */
+export type PlanSummary = {
+  id: number;
+  goal: string;
+  durationWeeks: number;
+  phase: 'COMPLETED' | 'STOPPED';
+  startDate: string;
+  endDate: string;
+  recordedDays: number;
+};
+
 /** API 명세 5장 GET /api/plans/current의 응답. */
 export type CurrentPlanResponse = {
   plan: Plan | null;

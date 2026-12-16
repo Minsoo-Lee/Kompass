@@ -23,6 +23,7 @@ export default function RootLayout() {
         {/* 뒤로 버튼이 보이게 제목 줄을 켠다. 제목은 화면 안의 큰 제목 하나만 둔다 */}
         <Stack.Screen name="(coach)/signup-approval" options={withBackButton} />
         <Stack.Screen name="(coach)/plan-approval" options={withBackButton} />
+        <Stack.Screen name="(coach)/coachee-detail" options={withBackButton} />
         <Stack.Screen name="(coachee)/plan-edit" options={withBackButton} />
         <Stack.Screen name="(coachee)/today-record" options={withBackButton} />
         <Stack.Screen name="(coachee)/my-records" options={withBackButton} />
