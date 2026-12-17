@@ -36,7 +36,7 @@ function hasRecords(plan: Plan | null): plan is Plan & { startDate: string; endD
   );
 }
 
-/** 피코칭자 상세 (F21). 지금 계획과 날마다 점수, 하루 한마디를 보기만 한다. */
+/** 피코칭자 상세 (F21). 지금 계획과 날마다 점수, 하루 한마디를 보기만 한다. 복기와 응원글은 review-cheer 화면에서 본다. */
 export default function CoacheeDetailScreen() {
   const { userId } = useLocalSearchParams<{ userId?: string }>();
   const [detail, setDetail] = useState<CoacheeDetail | null>(null);
@@ -56,7 +56,7 @@ export default function CoacheeDetailScreen() {
     }
   }, [userId]);
 
-  // 계획 승인 화면에서 승인, 반려하고 돌아오면 바뀐 단계를 다시 읽는다
+  // 계획 승인, 응원글 화면에서 돌아오면 바뀐 단계를 다시 읽는다
   useFocusEffect(
     useCallback(() => {
       void load();
@@ -65,6 +65,10 @@ export default function CoacheeDetailScreen() {
 
   const retry = () => {
     void load();
+  };
+
+  const openReviewCheer = (planId: number) => {
+    router.push({ pathname: '/review-cheer', params: { planId: String(planId) } });
   };
 
   if (detail === null) {
@@ -128,7 +132,28 @@ export default function CoacheeDetailScreen() {
             {plan.phase === 'PENDING' && (
               <AppButton label="계획 승인하러 가기" onPress={() => router.push('/plan-approval')} />
             )}
+            {plan.phase === 'CHEER_PENDING' && (
+              <AppButton label="복기 보고 응원글 쓰기" onPress={() => openReviewCheer(plan.id)} />
+            )}
           </>
+        )}
+
+        <AppText style={styles.label} accessibilityRole="header">
+          지난 계획
+        </AppText>
+        {detail.pastPlans.length === 0 ? (
+          <AppText>아직 지난 계획이 없어요.</AppText>
+        ) : (
+          detail.pastPlans.map((past) => (
+            <View key={past.id} style={styles.card}>
+              <AppText style={styles.cardLabel}>{PHASE_LABELS[past.phase]}</AppText>
+              <AppText>{past.goal}</AppText>
+              <AppText>
+                {past.durationWeeks}주 ({formatDate(past.startDate)} ~ {formatDate(past.endDate)})
+              </AppText>
+              <AppButton label="복기와 응원글 보기" onPress={() => openReviewCheer(past.id)} />
+            </View>
+          ))
         )}
       </View>
     </Screen>
@@ -140,5 +165,7 @@ const styles = StyleSheet.create({
   goal: { borderLeftWidth: 3, borderLeftColor: colors.green, paddingLeft: 12, gap: 4 },
   tasks: { gap: 4 },
   label: { fontWeight: '700' },
+  card: { borderWidth: 1, borderColor: colors.navy, borderRadius: 12, padding: 16, gap: 8 },
+  cardLabel: { fontWeight: '700', color: colors.darkGreen },
   error: { color: colors.orange },
 });

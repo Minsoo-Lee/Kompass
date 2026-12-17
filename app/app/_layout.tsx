@@ -24,6 +24,7 @@ export default function RootLayout() {
         <Stack.Screen name="(coach)/signup-approval" options={withBackButton} />
         <Stack.Screen name="(coach)/plan-approval" options={withBackButton} />
         <Stack.Screen name="(coach)/coachee-detail" options={withBackButton} />
+        <Stack.Screen name="(coach)/review-cheer" options={withBackButton} />
         <Stack.Screen name="(coachee)/plan-edit" options={withBackButton} />
         <Stack.Screen name="(coachee)/today-record" options={withBackButton} />
         <Stack.Screen name="(coachee)/my-records" options={withBackButton} />

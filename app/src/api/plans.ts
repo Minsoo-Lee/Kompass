@@ -51,3 +51,8 @@ export function getPastPlans(): Promise<PlanSummary[]> {
 export function getPlan(planId: number): Promise<Plan> {
   return request<Plan>(`/api/plans/${planId}`);
 }
+
+/** 코치의 응원글 쓰기. 응원 대기 계획에 한 번 쓰고, 쓰면 계획이 완료된다 (API 명세 8장, F18). */
+export function writeCheer(planId: number, content: string): Promise<Plan> {
+  return request<Plan>(`/api/coach/plans/${planId}/cheer`, { method: 'POST', body: { content } });
+}
