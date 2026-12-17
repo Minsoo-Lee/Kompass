@@ -1,17 +1,11 @@
 import { StyleSheet, View } from 'react-native';
 
-import { addDays, koreaToday } from '@/koreaDate';
+import { addDays, formatDate, koreaToday } from '@/koreaDate';
 import { colors } from '@/theme/colors';
 import type { Task } from '@/types/plan';
 import type { DailyRecord } from '@/types/record';
 
 import { AppText } from './AppText';
-
-/** "2026-11-26"을 "11월 26일"로. 글자에서 그대로 읽어 휴대폰 시간대와 상관없게 한다. */
-export function formatDate(date: string): string {
-  const m = /^\d{4}-(\d{2})-(\d{2})/.exec(date);
-  return m ? `${Number(m[1])}월 ${Number(m[2])}일` : '';
-}
 
 /** 시작일부터 오늘까지, 종료일을 넘지 않는 날짜들. 오름차순. "YYYY-MM-DD"는 글자 비교가 날짜 비교와 같다. */
 function recordDates(startDate: string, endDate: string, today: string): string[] {

@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { ApiError, RETRY_LATER_MESSAGE } from '@/api/client';
+import { ApiError, messageOf } from '@/api/client';
 import { createPlan, getCurrentPlan, resubmitPlan } from '@/api/plans';
 import { AppButton } from '@/components/AppButton';
 import { AppText } from '@/components/AppText';
@@ -17,14 +17,6 @@ const GOAL_MAX = 100;
 const TASK_MAX = 30;
 const TASK_COUNT_MAX = 3;
 const DURATIONS = [4, 12, 20] as const;
-
-/** 401이면 API 클라이언트가 이미 로그인 화면으로 보냈다. 그 밖에는 보여 줄 문구를 준다. */
-function messageOf(e: unknown): string | null {
-  if (e instanceof ApiError) {
-    return e.status === 401 ? null : e.message;
-  }
-  return RETRY_LATER_MESSAGE;
-}
 
 /**
  * 계획 작성 (F7)과 반려된 계획 고치기 (F10). 경로에 planId가 있으면 고치기다.

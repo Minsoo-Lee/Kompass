@@ -48,6 +48,14 @@ export class ApiError extends Error {
   }
 }
 
+/** 401이면 API 클라이언트가 이미 로그인 화면으로 보냈다. 그 밖에는 보여 줄 문구를 준다. */
+export function messageOf(e: unknown): string | null {
+  if (e instanceof ApiError) {
+    return e.status === 401 ? null : e.message;
+  }
+  return RETRY_LATER_MESSAGE;
+}
+
 type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;

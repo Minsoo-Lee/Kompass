@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
-import { ApiError, RETRY_LATER_MESSAGE } from '@/api/client';
+import { messageOf } from '@/api/client';
 import { getCoachees } from '@/api/coachees';
 import { getPendingPlans } from '@/api/plans';
 import { getSignups } from '@/api/signups';
@@ -20,14 +20,6 @@ const BADGE_LABELS: Record<Badge, string> = {
   IN_PROGRESS: '진행 중',
   NO_PLAN: '계획 작성 전',
 };
-
-/** 401이면 API 클라이언트가 이미 로그인 화면으로 보냈다. 그 밖에는 보여 줄 문구를 준다. */
-function messageOf(e: unknown): string | null {
-  if (e instanceof ApiError) {
-    return e.status === 401 ? null : e.message;
-  }
-  return RETRY_LATER_MESSAGE;
-}
 
 /** 피코칭자 한 사람. 누르면 상세로 간다 (F20). */
 function CoacheeRow({ item }: { item: CoacheeListItem }) {

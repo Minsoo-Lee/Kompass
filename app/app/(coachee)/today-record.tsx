@@ -2,13 +2,13 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { ApiError, RETRY_LATER_MESSAGE } from '@/api/client';
+import { ApiError, messageOf } from '@/api/client';
 import { getCurrentPlan } from '@/api/plans';
 import { getRecords, saveRecord } from '@/api/records';
 import { AppButton } from '@/components/AppButton';
 import { AppText } from '@/components/AppText';
 import { Screen } from '@/components/Screen';
-import { addDays, koreaToday } from '@/koreaDate';
+import { addDays, formatDate, koreaToday } from '@/koreaDate';
 import { colors } from '@/theme/colors';
 import { fonts } from '@/theme/fonts';
 import type { FieldError } from '@/types/error';
@@ -16,20 +16,6 @@ import type { Plan } from '@/types/plan';
 
 const COMMENT_MAX = 300;
 const SCORES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-
-/** 401이면 API 클라이언트가 이미 로그인 화면으로 보냈다. 그 밖에는 보여 줄 문구를 준다. */
-function messageOf(e: unknown): string | null {
-  if (e instanceof ApiError) {
-    return e.status === 401 ? null : e.message;
-  }
-  return RETRY_LATER_MESSAGE;
-}
-
-/** "2026-11-26"을 "11월 26일"로. 글자에서 그대로 읽어 휴대폰 시간대와 상관없게 한다. */
-function formatDate(date: string): string {
-  const m = /^\d{4}-(\d{2})-(\d{2})/.exec(date);
-  return m ? `${Number(m[1])}월 ${Number(m[2])}일` : '';
-}
 
 /** 그날 기록할 수 있는지. 서버가 최종 판단하고, 여기서는 안내를 먼저 보여 주려고 본다 (API 명세 7장, F15). */
 function canRecord(plan: Plan | null, date: string): plan is Plan {

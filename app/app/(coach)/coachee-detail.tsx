@@ -2,13 +2,14 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
-import { ApiError, RETRY_LATER_MESSAGE } from '@/api/client';
+import { messageOf } from '@/api/client';
 import { getCoachee } from '@/api/coachees';
 import { getRecords } from '@/api/records';
 import { AppButton } from '@/components/AppButton';
 import { AppText } from '@/components/AppText';
-import { DayRecords, formatDate } from '@/components/DayRecords';
+import { DayRecords } from '@/components/DayRecords';
 import { Screen } from '@/components/Screen';
+import { formatDate } from '@/koreaDate';
 import { colors } from '@/theme/colors';
 import type { CoacheeDetail } from '@/types/coachee';
 import type { Phase, Plan } from '@/types/plan';
@@ -25,14 +26,6 @@ const PHASE_LABELS: Record<Phase, string> = {
   COMPLETED: '완료',
   STOPPED: '중단됨',
 };
-
-/** 401이면 API 클라이언트가 이미 로그인 화면으로 보냈다. 그 밖에는 보여 줄 문구를 준다. */
-function messageOf(e: unknown): string | null {
-  if (e instanceof ApiError) {
-    return e.status === 401 ? null : e.message;
-  }
-  return RETRY_LATER_MESSAGE;
-}
 
 /** 날짜별 기록을 보여 줄 단계. 내 기록 화면과 같다: 시작했고 아직 끝나지 않은 계획이다. */
 function hasRecords(plan: Plan | null): plan is Plan & { startDate: string; endDate: string } {

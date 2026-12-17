@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, TextInput, View } from 'react-native';
 
-import { ApiError, RETRY_LATER_MESSAGE } from '@/api/client';
+import { ApiError, messageOf } from '@/api/client';
 import { approvePlan, getPendingPlans, rejectPlan } from '@/api/plans';
 import { AppButton } from '@/components/AppButton';
 import { AppText } from '@/components/AppText';
@@ -17,14 +17,6 @@ const REASON_MAX = 300;
 function formatSubmittedAt(submittedAt: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(submittedAt);
   return m ? `${m[1]}년 ${Number(m[2])}월 ${Number(m[3])}일 ${m[4]}:${m[5]}` : submittedAt;
-}
-
-/** 401이면 API 클라이언트가 이미 로그인 화면으로 보냈다. 그 밖에는 보여 줄 문구를 준다. */
-function messageOf(e: unknown): string | null {
-  if (e instanceof ApiError) {
-    return e.status === 401 ? null : e.message;
-  }
-  return RETRY_LATER_MESSAGE;
 }
 
 /** 코치가 승인을 기다리는 계획을 승인하거나 사유를 적어 반려한다 (F8, F9). */

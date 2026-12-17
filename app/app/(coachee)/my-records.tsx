@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
-import { ApiError, RETRY_LATER_MESSAGE } from '@/api/client';
+import { messageOf } from '@/api/client';
 import { getCurrentPlan } from '@/api/plans';
 import { getRecords } from '@/api/records';
 import { AppButton } from '@/components/AppButton';
@@ -12,14 +12,6 @@ import { Screen } from '@/components/Screen';
 import { colors } from '@/theme/colors';
 import type { Plan } from '@/types/plan';
 import type { DailyRecord } from '@/types/record';
-
-/** 401이면 API 클라이언트가 이미 로그인 화면으로 보냈다. 그 밖에는 보여 줄 문구를 준다. */
-function messageOf(e: unknown): string | null {
-  if (e instanceof ApiError) {
-    return e.status === 401 ? null : e.message;
-  }
-  return RETRY_LATER_MESSAGE;
-}
 
 /** 내 기록을 볼 수 있는 단계. 시작했고 아직 끝나지 않은 계획이다 (F16). */
 function canView(plan: Plan | null): plan is Plan & { startDate: string; endDate: string } {

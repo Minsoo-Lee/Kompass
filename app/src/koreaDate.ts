@@ -11,3 +11,9 @@ export function koreaToday(): string {
 export function addDays(date: string, days: number): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 }
+
+/** "2026-11-26"을 "11월 26일"로, null이면 빈 글자. 글자에서 그대로 읽어 휴대폰 시간대와 상관없게 한다. */
+export function formatDate(date: string | null): string {
+  const m = date === null ? null : /^\d{4}-(\d{2})-(\d{2})/.exec(date);
+  return m ? `${Number(m[1])}월 ${Number(m[2])}일` : '';
+}

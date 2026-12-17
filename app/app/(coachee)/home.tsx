@@ -2,28 +2,14 @@ import { router, useFocusEffect } from 'expo-router';
 import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, RefreshControl, StyleSheet, View } from 'react-native';
 
-import { ApiError, RETRY_LATER_MESSAGE } from '@/api/client';
+import { ApiError, messageOf } from '@/api/client';
 import { getCurrentPlan, stopPlan } from '@/api/plans';
 import { AppButton } from '@/components/AppButton';
 import { AppText } from '@/components/AppText';
 import { Screen } from '@/components/Screen';
-import { addDays, koreaToday } from '@/koreaDate';
+import { addDays, formatDate, koreaToday } from '@/koreaDate';
 import { colors } from '@/theme/colors';
 import type { CurrentPlanResponse, Plan } from '@/types/plan';
-
-/** 401이면 API 클라이언트가 이미 로그인 화면으로 보냈다. 그 밖에는 보여 줄 문구를 준다. */
-function messageOf(e: unknown): string | null {
-  if (e instanceof ApiError) {
-    return e.status === 401 ? null : e.message;
-  }
-  return RETRY_LATER_MESSAGE;
-}
-
-/** "2026-11-26"을 "11월 26일"로. 글자에서 그대로 읽어 휴대폰 시간대와 상관없게 한다. */
-function formatDate(date: string | null): string {
-  const m = date === null ? null : /^\d{4}-(\d{2})-(\d{2})/.exec(date);
-  return m ? `${Number(m[1])}월 ${Number(m[2])}일` : '';
-}
 
 /** 어제 기록 버튼을 보일 계획인지. 진행 중이면 둘째 날부터, 복기 대기면 종료일 다음날만 (F15). */
 function showsYesterday(plan: Plan | null): plan is Plan {
