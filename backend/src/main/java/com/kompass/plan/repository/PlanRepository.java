@@ -1,6 +1,5 @@
 package com.kompass.plan.repository;
 
-import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -28,22 +27,6 @@ public interface PlanRepository extends JpaRepository<Plan, Long> {
 			WHERE user_id IN (:userIds) AND deleted_at IS NULL
 			ORDER BY user_id, created_at DESC, id DESC""")
 	List<Plan> findLatestByUserIds(@Param("userIds") Collection<Long> userIds);
-
-	/** 계획마다 복기를 쓴 시각. 복기가 없는 계획은 결과에 없다. */
-	// TODO(5단계): Review 엔티티가 생기면 그 저장소로 옮긴다
-	@Query(nativeQuery = true, value = """
-			SELECT plan_id AS planId, created_at AS reviewedAt FROM reviews
-			WHERE plan_id IN (:planIds) AND deleted_at IS NULL""")
-	List<ReviewedAt> findReviewedAt(@Param("planIds") Collection<Long> planIds);
-
-	interface ReviewedAt {
-
-		Long getPlanId();
-
-		// 네이티브 쿼리의 timestamptz는 Instant로 온다
-		Instant getReviewedAt();
-
-	}
 
 	List<Plan> findByUserIdAndStatusInAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(Long userId,
 			Collection<PlanStatus> statuses);

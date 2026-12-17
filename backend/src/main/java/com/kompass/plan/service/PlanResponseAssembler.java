@@ -16,6 +16,7 @@ import com.kompass.plan.repository.PlanRejectionRepository;
 import com.kompass.plan.repository.PlanTaskRepository;
 import com.kompass.record.repository.DailyRecordRepository;
 import com.kompass.record.repository.DailyRecordRepository.RecordedDays;
+import com.kompass.review.repository.ReviewRepository;
 
 /** 계획 응답(Plan, PlanSummary)을 만드는 유일한 곳. 트랜잭션 안에서 부른다. */
 @Component
@@ -27,13 +28,16 @@ public class PlanResponseAssembler {
 
 	private final DailyRecordRepository dailyRecordRepository;
 
+	private final ReviewRepository reviewRepository;
+
 	private final Clock clock;
 
 	PlanResponseAssembler(PlanTaskRepository planTaskRepository, PlanRejectionRepository planRejectionRepository,
-			DailyRecordRepository dailyRecordRepository, Clock clock) {
+			DailyRecordRepository dailyRecordRepository, ReviewRepository reviewRepository, Clock clock) {
 		this.planTaskRepository = planTaskRepository;
 		this.planRejectionRepository = planRejectionRepository;
 		this.dailyRecordRepository = dailyRecordRepository;
+		this.reviewRepository = reviewRepository;
 		this.clock = clock;
 	}
 
@@ -50,8 +54,11 @@ public class PlanResponseAssembler {
 						.stream()
 						.map(rejection -> new PlanResponse.Rejection(rejection.getReason(), rejection.getCreatedAt()))
 						.toList(),
-				// TODO(5단계): 복기와 응원글을 붙인다
-				null, null, plan.getApprovedAt(), plan.getStoppedAt(), plan.getCreatedAt());
+				reviewRepository.findByPlanIdAndDeletedAtIsNull(plan.getId())
+						.map(review -> new PlanResponse.Content(review.getContent(), review.getCreatedAt()))
+						.orElse(null),
+				// TODO(5단계): 응원글을 붙인다
+				null, plan.getApprovedAt(), plan.getStoppedAt(), plan.getCreatedAt());
 	}
 
 	/** 계획 여러 개의 요약. 기록한 날 수는 계획 수와 상관없이 쿼리 한 번으로 센다. 순서는 받은 대로다. */

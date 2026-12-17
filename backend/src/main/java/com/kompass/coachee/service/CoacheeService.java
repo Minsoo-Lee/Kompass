@@ -21,9 +21,10 @@ import com.kompass.plan.domain.Plan;
 import com.kompass.plan.domain.PlanPhase;
 import com.kompass.plan.domain.PlanStatus;
 import com.kompass.plan.repository.PlanRepository;
-import com.kompass.plan.repository.PlanRepository.ReviewedAt;
 import com.kompass.plan.service.PlanResponseAssembler;
 import com.kompass.plan.service.PlanService;
+import com.kompass.review.repository.ReviewRepository;
+import com.kompass.review.repository.ReviewRepository.ReviewedAt;
 import com.kompass.user.domain.User;
 import com.kompass.user.domain.UserRole;
 import com.kompass.user.domain.UserStatus;
@@ -41,16 +42,19 @@ public class CoacheeService {
 
 	private final PlanRepository planRepository;
 
+	private final ReviewRepository reviewRepository;
+
 	private final PlanService planService;
 
 	private final PlanResponseAssembler assembler;
 
 	private final Clock clock;
 
-	CoacheeService(UserRepository userRepository, PlanRepository planRepository, PlanService planService,
-			PlanResponseAssembler assembler, Clock clock) {
+	CoacheeService(UserRepository userRepository, PlanRepository planRepository,
+			ReviewRepository reviewRepository, PlanService planService, PlanResponseAssembler assembler, Clock clock) {
 		this.userRepository = userRepository;
 		this.planRepository = planRepository;
+		this.reviewRepository = reviewRepository;
 		this.planService = planService;
 		this.assembler = assembler;
 		this.clock = clock;
@@ -71,7 +75,7 @@ public class CoacheeService {
 		List<Long> reviewedPlanIds = latest.values().stream()
 				.filter(plan -> plan.getStatus() == PlanStatus.REVIEWED).map(Plan::getId).toList();
 		Map<Long, Instant> reviewedAt = reviewedPlanIds.isEmpty() ? Map.of()
-				: planRepository.findReviewedAt(reviewedPlanIds).stream()
+				: reviewRepository.findReviewedAt(reviewedPlanIds).stream()
 						.collect(Collectors.toMap(ReviewedAt::getPlanId, ReviewedAt::getReviewedAt));
 		LocalDate today = LocalDate.now(clock);
 
