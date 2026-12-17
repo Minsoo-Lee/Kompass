@@ -9,6 +9,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
@@ -156,8 +158,8 @@ class CoacheeServiceTest {
 	void 이름은_한글_영문_대문자_영문_소문자_그_밖의_글자_순으로_글자마다_비교한다() {
 		long other = active("1번");
 		long lowerAdam = active("adam");
-		long zoeB = active("Zoe");
-		long zoeA = active("Zoe");
+		long zoeFirst = active("Zoe");
+		long zoeSecond = active("Zoe");
 		long adam = active("Adam");
 		long mixedAb = active("Ab");
 		long upperAb = active("AB");
@@ -168,7 +170,26 @@ class CoacheeServiceTest {
 		long kimUpper = active("김A");
 
 		assertThat(service.list()).extracting(CoacheeResponse::userId).containsExactly(
-				minShort, minsu, kimUpper, kimLower, upperAb, mixedAb, adam, zoeB, zoeA, lowerAdam, other);
+				minShort, minsu, kimUpper, kimLower, upperAb, mixedAb, adam, zoeFirst, zoeSecond, lowerAdam, other);
+	}
+
+	@Test
+	void 이름_비교는_이모지_빈_문자열_전각_글자도_예외_없이_정렬한다() {
+		// 😀은 서로게이트 쌍이다. 코드 포인트(U+1F600)로 비교해 전각 Ａ(U+FF21) 뒤에 온다
+		List<String> names = new ArrayList<>(List.of("😀a", "Ａ", "😀", "a", "", "1", "A", "가"));
+		names.sort(CoacheeService::compareNames);
+		assertThat(names).containsExactly("", "가", "A", "a", "1", "Ａ", "😀", "😀a");
+
+		assertThat(CoacheeService.compareNames("", "")).isZero();
+		assertThat(CoacheeService.compareNames("😀", "😀")).isZero();
+		// 전각 Ａ는 영문 대문자가 아니라 그 밖의 글자다
+		assertThat(CoacheeService.compareNames("z", "Ａ")).isNegative();
+		for (String a : names) {
+			for (String b : names) {
+				assertThat(Integer.signum(CoacheeService.compareNames(a, b)))
+						.isEqualTo(-Integer.signum(CoacheeService.compareNames(b, a)));
+			}
+		}
 	}
 
 	@Test

@@ -259,6 +259,57 @@ class RecordApiTest {
 		read(me, "/api/plans/" + planId).andExpect(jsonPath("$.recordedDays").value(2));
 	}
 
+	@ParameterizedTest
+	@CsvSource({ "2026-11-25,APPROVED", "2026-10-20,REVIEW_PENDING" })
+	void 진행_중이_아니면_오늘_기록이_있어도_todayRecorded는_false다(String startDate, String phase) throws Exception {
+		long planId = plan(me, "APPROVED", startDate);
+		// 저장 API로는 기간 밖 날짜를 넣을 수 없으니 DB에 바로 넣는다
+		record(planId, TODAY);
+
+		read(me, "/api/plans/current")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.plan.phase").value(phase))
+				.andExpect(jsonPath("$.todayRecorded").value(false));
+	}
+
+	@Test
+	void 지운_기록이_있는_날짜에_다시_저장하면_새_기록만_나온다() throws Exception {
+		long planId = plan(me, "APPROVED", "2026-11-20");
+		List<Long> tasks = tasks(planId, 2);
+		save(me, planId, TODAY, body(tasks, List.of(1, 2), "지울 것")).andExpect(status().isOk());
+		// v1에는 지우는 API가 없어 DB로 지운다
+		jdbc.update("UPDATE daily_records SET deleted_at = now()");
+		jdbc.update("UPDATE task_scores SET deleted_at = now()");
+
+		save(me, planId, TODAY, body(tasks, List.of(7, 8), "새 기록"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.comment").value("새 기록"));
+
+		read(me, "/api/plans/" + planId + "/records")
+				.andExpect(jsonPath("$", hasSize(1)))
+				.andExpect(jsonPath("$[0].scores", hasSize(2)))
+				.andExpect(jsonPath("$[0].scores[0].score").value(7))
+				.andExpect(jsonPath("$[0].scores[1].score").value(8))
+				.andExpect(jsonPath("$[0].comment").value("새 기록"));
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM daily_records", Integer.class)).isEqualTo(2);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM daily_records WHERE deleted_at IS NULL", Integer.class))
+				.isEqualTo(1);
+	}
+
+	@Test
+	void 지운_점수는_기록_조회에서_빠진다() throws Exception {
+		long planId = plan(me, "APPROVED", "2026-11-20");
+		List<Long> tasks = tasks(planId, 2);
+		save(me, planId, TODAY, body(tasks, List.of(3, 4), "한마디")).andExpect(status().isOk());
+		jdbc.update("UPDATE task_scores SET deleted_at = now() WHERE plan_task_id = ?", tasks.get(0));
+
+		read(me, "/api/plans/" + planId + "/records")
+				.andExpect(jsonPath("$", hasSize(1)))
+				.andExpect(jsonPath("$[0].scores", hasSize(1)))
+				.andExpect(jsonPath("$[0].scores[0].taskId").value(tasks.get(1)))
+				.andExpect(jsonPath("$[0].scores[0].score").value(4));
+	}
+
 	@Test
 	void 지난_계획_목록의_recordedDays는_계획마다_센다() throws Exception {
 		long first = plan(me, "COMPLETED", "2026-09-01");

@@ -17,6 +17,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,6 +36,8 @@ import com.kompass.support.IntegrationTest;
 import com.kompass.user.domain.UserRole;
 import com.kompass.user.domain.UserStatus;
 
+import jakarta.persistence.EntityManagerFactory;
+
 /** 하루 기록 저장과 조회를 서비스에서 시험한다. 오늘은 2026-11-24(한국)이다. */
 @IntegrationTest
 class RecordServiceTest {
@@ -48,6 +52,9 @@ class RecordServiceTest {
 
 	@Autowired
 	private JdbcTemplate jdbc;
+
+	@Autowired
+	private EntityManagerFactory entityManagerFactory;
 
 	private long userId;
 
@@ -152,6 +159,16 @@ class RecordServiceTest {
 	}
 
 	@Test
+	void 조회는_기록_수와_상관없이_쿼리_세_번이고_기록이_없으면_두_번이다() {
+		assertThat(countQueries(() -> assertThat(service.list(loginUser(), planId)).isEmpty())).isEqualTo(2);
+
+		service.save(userId, planId, TODAY, request(5, 6, "오늘"));
+		service.save(userId, planId, TODAY.minusDays(1), request(1, 2, "어제"));
+		// 계획, 기록, 점수
+		assertThat(countQueries(() -> assertThat(service.list(loginUser(), planId)).hasSize(2))).isEqualTo(3);
+	}
+
+	@Test
 	void 다른_피코칭자는_조회할_수_없다() {
 		LoginUser other = new LoginUser(jdbc.queryForObject("""
 				INSERT INTO users (role, status, real_name, provider, provider_user_id, created_at, updated_at)
@@ -160,6 +177,20 @@ class RecordServiceTest {
 
 		assertThatThrownBy(() -> service.list(other, planId)).isInstanceOfSatisfying(BusinessException.class,
 				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.NOT_FOUND));
+	}
+
+	/** generate_statistics 설정을 켜지 않고 이 안에서만 통계를 켠다. */
+	private long countQueries(Runnable action) {
+		Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+		statistics.clear();
+		statistics.setStatisticsEnabled(true);
+		try {
+			action.run();
+			return statistics.getPrepareStatementCount();
+		}
+		finally {
+			statistics.setStatisticsEnabled(false);
+		}
 	}
 
 	private LoginUser loginUser() {
