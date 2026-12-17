@@ -7,6 +7,7 @@ import { getCurrentPlan, submitReview } from '@/api/plans';
 import { AppButton } from '@/components/AppButton';
 import { AppText } from '@/components/AppText';
 import { Screen } from '@/components/Screen';
+import { addDays, koreaToday } from '@/koreaDate';
 import { colors } from '@/theme/colors';
 import { fonts } from '@/theme/fonts';
 import type { FieldError } from '@/types/error';
@@ -72,7 +73,12 @@ export default function ReviewWriteScreen() {
   };
 
   const confirmSubmit = () => {
-    Alert.alert('복기를 낼까요?', '내고 나면 고칠 수 없어요.', [
+    // 종료일 다음 날에는 어제(종료일) 기록을 아직 쓸 수 있지만, 복기를 내면 막힌다
+    const yesterdayOpen = plan?.endDate != null && koreaToday() === addDays(plan.endDate, 1);
+    const message = yesterdayOpen
+      ? '내고 나면 고칠 수 없고, 어제 기록도 더 쓸 수 없어요.'
+      : '내고 나면 고칠 수 없어요.';
+    Alert.alert('복기를 낼까요?', message, [
       { text: '취소', style: 'cancel' },
       { text: '제출', onPress: () => void submit() },
     ]);
