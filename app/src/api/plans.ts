@@ -1,4 +1,4 @@
-import type { CurrentPlanResponse, PendingPlan, Plan, PlanRequest } from '@/types/plan';
+import type { CurrentPlanResponse, PendingPlan, Plan, PlanRequest, PlanSummary } from '@/types/plan';
 
 import { request } from './client';
 
@@ -40,4 +40,14 @@ export function rejectPlan(planId: number, reason: string): Promise<Plan> {
 /** 복기 쓰기. 기간이 끝난 다음 날부터 한 번 낼 수 있다 (API 명세 8장, F17). */
 export function submitReview(planId: number, content: string): Promise<Plan> {
   return request<Plan>(`/api/plans/${planId}/review`, { method: 'POST', body: { content } });
+}
+
+/** 지난 계획 목록. 끝났거나 중단한 내 계획, 최근 순 (API 명세 5장, F16). */
+export function getPastPlans(): Promise<PlanSummary[]> {
+  return request<PlanSummary[]>('/api/plans');
+}
+
+/** 계획 상세. 복기와 응원글이 함께 온다 (API 명세 5장, F16, F19). */
+export function getPlan(planId: number): Promise<Plan> {
+  return request<Plan>(`/api/plans/${planId}`);
 }

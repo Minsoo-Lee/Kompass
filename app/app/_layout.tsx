@@ -27,6 +27,8 @@ export default function RootLayout() {
         <Stack.Screen name="(coachee)/plan-edit" options={withBackButton} />
         <Stack.Screen name="(coachee)/today-record" options={withBackButton} />
         <Stack.Screen name="(coachee)/my-records" options={withBackButton} />
+        <Stack.Screen name="(coachee)/past-plans" options={withBackButton} />
+        <Stack.Screen name="(coachee)/past-plan" options={withBackButton} />
         <Stack.Screen name="settings" options={withBackButton} />
       </Stack>
     </FontProvider>

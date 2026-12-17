@@ -138,6 +138,7 @@ export default function HomeScreen() {
         ) : (
           <PlanCard current={current} yesterdayRecorded={yesterdayRecorded} busy={busy} onStop={confirmStop} />
         )}
+        <AppButton label="지난 계획" onPress={() => router.push('/past-plans')} />
         <AppButton label="설정" onPress={() => router.push('/settings')} />
       </View>
     </Screen>
