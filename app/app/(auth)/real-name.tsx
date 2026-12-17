@@ -11,7 +11,8 @@ import { screenFor } from '@/routes';
 import { colors } from '@/theme/colors';
 import { fonts } from '@/theme/fonts';
 
-const LENGTH_MESSAGE = '1~20자로 적어 주세요';
+const EMPTY_MESSAGE = '실명을 적어 주세요';
+const NAME_MAX = 20;
 
 /** 첫 로그인 직후 실명을 한 번 입력한다 (F2). */
 export default function RealNameScreen() {
@@ -22,10 +23,10 @@ export default function RealNameScreen() {
   const [nameSaved, setNameSaved] = useState(false);
 
   const submit = async () => {
-    // 서버와 같이 앞뒤 공백을 지우고 1~20자인지 본다
+    // 서버와 같이 앞뒤 공백을 지운다. 20자 넘게는 입력 칸이 막는다
     const realName = name.trim();
-    if (!nameSaved && (realName.length < 1 || realName.length > 20)) {
-      setError(LENGTH_MESSAGE);
+    if (!nameSaved && realName.length < 1) {
+      setError(EMPTY_MESSAGE);
       return;
     }
     setBusy(true);
@@ -67,6 +68,7 @@ export default function RealNameScreen() {
         <TextInput
           value={name}
           onChangeText={setNameText}
+          maxLength={NAME_MAX}
           onSubmitEditing={() => void submit()}
           accessibilityLabel="실명"
           autoComplete="name"

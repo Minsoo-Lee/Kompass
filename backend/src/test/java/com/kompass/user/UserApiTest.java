@@ -46,7 +46,9 @@ import com.kompass.support.IntegrationTest;
 @ExtendWith(OutputCaptureExtension.class)
 class UserApiTest {
 
-	private static final String REASON = "1~20자로 적어 주세요";
+	private static final String EMPTY_REASON = "실명을 적어 주세요";
+
+	private static final String TOO_LONG_REASON = "실명은 20자까지 쓸 수 있어요";
 
 	@MockitoBean
 	private Clock clock;
@@ -154,15 +156,25 @@ class UserApiTest {
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
 				.andExpect(jsonPath("$.fieldErrors[0].field").value("realName"))
-				.andExpect(jsonPath("$.fieldErrors[0].reason").value(REASON)));
+				.andExpect(jsonPath("$.fieldErrors[0].reason").value(TOO_LONG_REASON)));
 	}
 
 	@ParameterizedTest
 	@ValueSource(strings = { "{}", "{\"realName\":null}", "{\"realName\":\"\"}", "{\"realName\":\"   \"}",
-			"{\"realName\":\"　\"}", "{\"realName\":\"가나다라마바사아자차카타파하가나다라마바사\"}",
-			"{\"realName\":\" 가나다라마바사아자차카타파하가나다라마바사 \"}", "{\"realName\":\"\\u00A0\"}",
-			"{\"realName\":\"\\u2007\"}", "{\"realName\":\"\\u202F\"}" })
-	void 실명이_비었거나_20자를_넘으면_400이다(String json) throws Exception {
+			"{\"realName\":\"　\"}", "{\"realName\":\"\\u00A0\"}", "{\"realName\":\"\\u2007\"}",
+			"{\"realName\":\"\\u202F\"}" })
+	void 실명이_비면_400이다(String json) throws Exception {
+		expectNameError(json, EMPTY_REASON);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "{\"realName\":\"가나다라마바사아자차카타파하가나다라마바사\"}",
+			"{\"realName\":\" 가나다라마바사아자차카타파하가나다라마바사 \"}" })
+	void 실명이_20자를_넘으면_400이다(String json) throws Exception {
+		expectNameError(json, TOO_LONG_REASON);
+	}
+
+	private void expectNameError(String json, String reason) throws Exception {
 		long id = user("COACHEE", "NAME_REQUIRED", null);
 
 		setName(id, json)
@@ -171,7 +183,7 @@ class UserApiTest {
 				.andExpect(jsonPath("$.message").value(ErrorCode.VALIDATION_ERROR.getMessage()))
 				.andExpect(jsonPath("$.fieldErrors.length()").value(1))
 				.andExpect(jsonPath("$.fieldErrors[0].field").value("realName"))
-				.andExpect(jsonPath("$.fieldErrors[0].reason").value(REASON));
+				.andExpect(jsonPath("$.fieldErrors[0].reason").value(reason));
 
 		assertThat(jdbc.queryForObject("SELECT status FROM users WHERE id = ?", String.class, id))
 				.isEqualTo("NAME_REQUIRED");
@@ -210,9 +222,9 @@ class UserApiTest {
 				.andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
 				.andExpect(jsonPath("$.fieldErrors.length()").value(2))
 				.andExpect(jsonPath("$.fieldErrors[0].field").value("realName"))
-				.andExpect(jsonPath("$.fieldErrors[0].reason").value(REASON))
+				.andExpect(jsonPath("$.fieldErrors[0].reason").value("보이지 않는 글자는 쓸 수 없어요"))
 				.andExpect(jsonPath("$.fieldErrors[1].field").value("realName"))
-				.andExpect(jsonPath("$.fieldErrors[1].reason").value("보이지 않는 글자는 쓸 수 없어요"));
+				.andExpect(jsonPath("$.fieldErrors[1].reason").value(TOO_LONG_REASON));
 
 		assertThat(jdbc.queryForMap("SELECT real_name, status FROM users WHERE id = ?", id))
 				.containsEntry("real_name", null).containsEntry("status", "NAME_REQUIRED");

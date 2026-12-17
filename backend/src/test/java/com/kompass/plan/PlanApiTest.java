@@ -113,16 +113,16 @@ class PlanApiTest {
 
 	@ParameterizedTest(name = "{0}")
 	@CsvSource(delimiter = '|', value = {
-			"목표 없음|{\"durationWeeks\":4,\"tasks\":[\"걷기\"]}|goal|1~100자로 적어 주세요",
-			"목표 공백뿐|{\"goal\":\"  \\u3000 \",\"durationWeeks\":4,\"tasks\":[\"걷기\"]}|goal|1~100자로 적어 주세요",
+			"목표 없음|{\"durationWeeks\":4,\"tasks\":[\"걷기\"]}|goal|목표를 적어 주세요",
+			"목표 공백뿐|{\"goal\":\"  \\u3000 \",\"durationWeeks\":4,\"tasks\":[\"걷기\"]}|goal|목표를 적어 주세요",
 			"기간 없음|{\"goal\":\"목표\",\"tasks\":[\"걷기\"]}|durationWeeks|4주, 12주, 20주 중에서 골라 주세요",
 			"기간 8주|{\"goal\":\"목표\",\"durationWeeks\":8,\"tasks\":[\"걷기\"]}|durationWeeks|4주, 12주, 20주 중에서 골라 주세요",
 			"할 일 없음|{\"goal\":\"목표\",\"durationWeeks\":4}|tasks|할 일을 1~3개 적어 주세요",
 			"할 일 0개|{\"goal\":\"목표\",\"durationWeeks\":4,\"tasks\":[]}|tasks|할 일을 1~3개 적어 주세요",
 			"할 일 4개|{\"goal\":\"목표\",\"durationWeeks\":4,\"tasks\":[\"a\",\"b\",\"c\",\"d\"]}|tasks|할 일을 1~3개 적어 주세요",
-			"둘째 할 일 31자|{\"goal\":\"목표\",\"durationWeeks\":4,\"tasks\":[\"걷기\",\"" + "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가" + "\"]}|tasks[1]|1~30자로 적어 주세요",
-			"첫 할 일 공백뿐|{\"goal\":\"목표\",\"durationWeeks\":4,\"tasks\":[\" \",\"걷기\"]}|tasks[0]|1~30자로 적어 주세요",
-			"셋째 할 일 null|{\"goal\":\"목표\",\"durationWeeks\":4,\"tasks\":[\"a\",\"b\",null]}|tasks[2]|1~30자로 적어 주세요" })
+			"둘째 할 일 31자|{\"goal\":\"목표\",\"durationWeeks\":4,\"tasks\":[\"걷기\",\"" + "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가" + "\"]}|tasks[1]|할 일은 30자까지 쓸 수 있어요",
+			"첫 할 일 공백뿐|{\"goal\":\"목표\",\"durationWeeks\":4,\"tasks\":[\" \",\"걷기\"]}|tasks[0]|할 일을 적어 주세요",
+			"셋째 할 일 null|{\"goal\":\"목표\",\"durationWeeks\":4,\"tasks\":[\"a\",\"b\",null]}|tasks[2]|할 일을 적어 주세요" })
 	void 잘못된_칸은_400_VALIDATION_ERROR와_칸_이름을_준다(String name, String json, String field, String reason)
 			throws Exception {
 		create(user("COACHEE", "ACTIVE"), json)
@@ -183,7 +183,7 @@ class PlanApiTest {
 				.andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
 				.andExpect(jsonPath("$.fieldErrors", hasSize(2)))
 				.andExpect(jsonPath("$.fieldErrors[0].field").value("goal"))
-				.andExpect(jsonPath("$.fieldErrors[0].reason").value("1~100자로 적어 주세요"))
+				.andExpect(jsonPath("$.fieldErrors[0].reason").value("목표는 100자까지 쓸 수 있어요"))
 				.andExpect(jsonPath("$.fieldErrors[1].field").value("goal"))
 				.andExpect(jsonPath("$.fieldErrors[1].reason").value("보이지 않는 글자는 쓸 수 없어요"));
 		expectNoPlan();
@@ -195,7 +195,7 @@ class PlanApiTest {
 		create(id, "{\"goal\":\"" + "가".repeat(101) + "\",\"durationWeeks\":4,\"tasks\":[\"걷기\"]}")
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fieldErrors[0].field").value("goal"))
-				.andExpect(jsonPath("$.fieldErrors[0].reason").value("1~100자로 적어 주세요"));
+				.andExpect(jsonPath("$.fieldErrors[0].reason").value("목표는 100자까지 쓸 수 있어요"));
 
 		create(id, "{\"goal\":\"  " + "가".repeat(100) + "  \",\"durationWeeks\":20,\"tasks\":[\" " + "나".repeat(30)
 				+ " \"]}")
@@ -485,12 +485,12 @@ class PlanApiTest {
 			"빈 사유|{\"reason\":\"\"}",
 			"공백뿐|{\"reason\":\" \\u3000 \"}" })
 	void 반려_사유가_비면_400이고_그대로다(String name, String json) throws Exception {
-		expectRejectReasonError(json);
+		expectRejectReasonError(json, "반려 사유를 적어 주세요");
 	}
 
 	@Test
 	void 반려_사유_301자는_400이고_앞뒤_공백을_지워_300자면_통과한다() throws Exception {
-		expectRejectReasonError("{\"reason\":\"" + "가".repeat(301) + "\"}");
+		expectRejectReasonError("{\"reason\":\"" + "가".repeat(301) + "\"}", "반려 사유는 300자까지 쓸 수 있어요");
 
 		long planId = plan(user("COACHEE", "ACTIVE"), "PENDING", null, "2026-11-23T09:00:00+09:00");
 		reject(user("COACH", "ACTIVE"), planId, "{\"reason\":\"  " + "가".repeat(300) + "  \"}")
@@ -740,7 +740,7 @@ class PlanApiTest {
 				.header(HttpHeaders.AUTHORIZATION, "Bearer " + accessTokenProvider.issue(userId)));
 	}
 
-	private void expectRejectReasonError(String json) throws Exception {
+	private void expectRejectReasonError(String json, String reason) throws Exception {
 		long planId = plan(user("COACHEE", "ACTIVE"), "PENDING", null, "2026-11-23T09:00:00+09:00");
 
 		reject(user("COACH", "ACTIVE"), planId, json)
@@ -748,7 +748,7 @@ class PlanApiTest {
 				.andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
 				.andExpect(jsonPath("$.fieldErrors", hasSize(1)))
 				.andExpect(jsonPath("$.fieldErrors[0].field").value("reason"))
-				.andExpect(jsonPath("$.fieldErrors[0].reason").value("1~300자로 적어 주세요"));
+				.andExpect(jsonPath("$.fieldErrors[0].reason").value(reason));
 		assertThat(jdbc.queryForObject("SELECT status FROM plans WHERE id = ?", String.class, planId))
 				.isEqualTo("PENDING");
 	}

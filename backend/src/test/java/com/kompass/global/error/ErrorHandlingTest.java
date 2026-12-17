@@ -73,7 +73,7 @@ class ErrorHandlingTest {
 				.andExpect(jsonPath("$.fieldErrors[0].field").value("durationWeeks"))
 				.andExpect(jsonPath("$.fieldErrors[0].reason").value("기간을 골라 주세요"))
 				.andExpect(jsonPath("$.fieldErrors[1].field").value("goal"))
-				.andExpect(jsonPath("$.fieldErrors[1].reason").value("1~100자로 적어 주세요"));
+				.andExpect(jsonPath("$.fieldErrors[1].reason").value("목표는 100자까지 쓸 수 있어요"));
 	}
 
 	@Test
@@ -90,14 +90,14 @@ class ErrorHandlingTest {
 	void 경로_변수와_본문을_함께_검증하면_모두_알려_준다() throws Exception {
 		expectFieldErrors(mockMvc.perform(loggedIn(put("/sample/params/0")).contentType(MediaType.APPLICATION_JSON)
 						.content("{\"goal\":\"\"}")),
-				"durationWeeks", "기간을 골라 주세요", "goal", "1~100자로 적어 주세요", "planId", "1 이상이어야 해요");
+				"durationWeeks", "기간을 골라 주세요", "goal", "목표는 100자까지 쓸 수 있어요", "planId", "1 이상이어야 해요");
 	}
 
 	@Test
 	void 경로_변수는_맞고_본문만_틀려도_본문_필드를_알려_준다() throws Exception {
 		expectFieldErrors(mockMvc.perform(loggedIn(put("/sample/params/1")).contentType(MediaType.APPLICATION_JSON)
 						.content("{\"goal\":\"\"}")),
-				"durationWeeks", "기간을 골라 주세요", "goal", "1~100자로 적어 주세요");
+				"durationWeeks", "기간을 골라 주세요", "goal", "목표는 100자까지 쓸 수 있어요");
 	}
 
 	// 칸 이름이 없는 오류를 fieldErrors에 어떻게 넣을지는 정해지지 않았다
@@ -212,7 +212,7 @@ class ErrorHandlingTest {
 	}
 
 	record SampleRequest(
-			@NotNull(message = "목표를 적어 주세요") @Size(min = 1, max = 100, message = "1~100자로 적어 주세요") String goal,
+			@NotNull(message = "목표를 적어 주세요") @Size(min = 1, max = 100, message = "목표는 100자까지 쓸 수 있어요") String goal,
 			@NotNull(message = "기간을 골라 주세요") Integer durationWeeks) {
 	}
 

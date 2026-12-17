@@ -173,7 +173,7 @@ class RecordApiTest {
 		long task = tasks(planId, 1).getFirst();
 
 		expectCommentError(save(me, planId, TODAY, "{\"scores\":[{\"taskId\":" + task + ",\"score\":5}]" + comment + "}"),
-				"하루 한마디를 1~300자로 적어 주세요");
+				"하루 한마디를 적어 주세요");
 	}
 
 	@Test
@@ -182,7 +182,7 @@ class RecordApiTest {
 		List<Long> tasks = tasks(planId, 1);
 
 		expectCommentError(save(me, planId, TODAY, body(tasks, List.of(5), "가".repeat(301))),
-				"하루 한마디를 1~300자로 적어 주세요");
+				"하루 한마디는 300자까지 쓸 수 있어요");
 		save(me, planId, TODAY, body(tasks, List.of(5), "가".repeat(300))).andExpect(status().isOk());
 	}
 
