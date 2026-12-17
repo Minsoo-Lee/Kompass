@@ -36,3 +36,8 @@ export function approvePlan(planId: number): Promise<Plan> {
 export function rejectPlan(planId: number, reason: string): Promise<Plan> {
   return request<Plan>(`/api/coach/plans/${planId}/reject`, { method: 'POST', body: { reason } });
 }
+
+/** 복기 쓰기. 기간이 끝난 다음 날부터 한 번 낼 수 있다 (API 명세 8장, F17). */
+export function submitReview(planId: number, content: string): Promise<Plan> {
+  return request<Plan>(`/api/plans/${planId}/review`, { method: 'POST', body: { content } });
+}
