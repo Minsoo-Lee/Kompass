@@ -97,6 +97,15 @@ class ReviewApiTest {
 	}
 
 	@Test
+	void 중단한_계획의_상세는_200이고_phase가_STOPPED다() throws Exception {
+		long planId = plan(me, "STOPPED", "2026-11-20");
+
+		read(me, "/api/plans/" + planId)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.phase").value("STOPPED"));
+	}
+
+	@Test
 	void 두_번째로_내면_409이고_처음_것이_남는다() throws Exception {
 		long planId = plan(me, "APPROVED", ENDED);
 		write(me, planId, body("처음")).andExpect(status().isCreated());

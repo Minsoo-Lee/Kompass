@@ -54,3 +54,19 @@
 - **피코칭자 알림 N3:** 응원글이 오면 피코칭자에게 가는 알림은 6단계에서 붙인다. `ReviewService`에 TODO가 있다.
 - **응원글 화면 글자 수 제한:** 응원글 칸의 `maxLength` 2000은 5-6에서 넣는다 (5-1 메모와 같음).
 - **검수 선택 항목:** 토큰 없이 응원글을 낼 때 401을 보는 테스트는 넣지 않았다. 5-1과 같은 이유다. (`{test}/review/CheerApiTest.java`)
+
+## 5-3 (2026-12-17)
+
+### 정한 것
+
+문서와 다르게 만든 것: 없음
+
+문서에 없어 새로 정한 것:
+
+- **프로덕션 코드는 그대로:** 계획 상세의 review와 cheer, 지난 계획 목록(COMPLETED와 STOPPED, 최근 순), 코치 상세의 `pastPlans`는 5-1과 5-2까지 이미 되어 있었다. 검수에서도 문서와 맞다고 확인해 테스트만 더했다. (`{main}/plan/service/PlanResponseAssembler.java`, `{main}/plan/service/PlanService.java`, `{main}/coachee/service/CoacheeService.java`)
+- **더한 테스트:** 중단 계획 상세가 200이고 phase가 STOPPED인지 본다. 응원글만 지우면 cheer만 null이고, 복기를 지우면 review와 cheer가 둘 다 null인지 본다. 코치 상세의 `pastPlans[].recordedDays`에서 지운 기록이 빠지는지도 본다. (`{test}/review/ReviewApiTest.java`, `{test}/review/CheerApiTest.java`, `{test}/coachee/CoacheeApiTest.java`)
+- **중단 계획 테스트:** review와 cheer가 null인지는 보지 않는다. 중단 계획에는 복기가 처음부터 없어서 늘 통과하기 때문이다. 중단 계획에 복기를 내면 409가 나는지는 같은 파일의 CsvSource 테스트가 이미 본다.
+
+### 미룬 것
+
+없음

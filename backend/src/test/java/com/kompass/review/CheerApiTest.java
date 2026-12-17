@@ -2,6 +2,7 @@ package com.kompass.review;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -87,6 +88,31 @@ class CheerApiTest {
 				.andExpect(jsonPath("$.cheer.content").value("한 달 동안\n수고했어요 👏"));
 		read(coach, "/api/plans/" + planId)
 				.andExpect(jsonPath("$.cheer.content").value("한 달 동안\n수고했어요 👏"));
+	}
+
+	@Test
+	void 응원글을_지우면_상세의_cheer만_null이다() throws Exception {
+		long planId = reviewedPlan();
+		write(coach, planId, body("응원")).andExpect(status().isCreated());
+		jdbc.update("UPDATE cheers SET deleted_at = now() WHERE review_id = (SELECT id FROM reviews WHERE plan_id = ?)",
+				planId);
+
+		read(coachee, "/api/plans/" + planId)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.review.content").value("복기"))
+				.andExpect(jsonPath("$.cheer").value(nullValue()));
+	}
+
+	@Test
+	void 복기를_지우면_상세의_review와_cheer가_null이다() throws Exception {
+		long planId = reviewedPlan();
+		write(coach, planId, body("응원")).andExpect(status().isCreated());
+		jdbc.update("UPDATE reviews SET deleted_at = now() WHERE plan_id = ?", planId);
+
+		read(coachee, "/api/plans/" + planId)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.review").value(nullValue()))
+				.andExpect(jsonPath("$.cheer").value(nullValue()));
 	}
 
 	@Test

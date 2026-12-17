@@ -116,6 +116,24 @@ class CoacheeApiTest {
 	}
 
 	@Test
+	void 상세의_pastPlans_recordedDays는_지우지_않은_기록한_날_수다() throws Exception {
+		long me = user("COACHEE", "ACTIVE", "김민지");
+		long past = plan(me, "COMPLETED", "2026-08-01");
+		for (String date : new String[] { "2026-08-01", "2026-08-02", "2026-08-05" }) {
+			jdbc.update("""
+					INSERT INTO daily_records (plan_id, record_date, comment, created_at, updated_at, deleted_at)
+					VALUES (?, ?, '한마디', now(), now(), CASE WHEN ? THEN now() END)""", past, LocalDate.parse(date),
+					date.equals("2026-08-05"));
+		}
+
+		read(coach, "/api/coach/coachees/" + me)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.pastPlans", hasSize(1)))
+				.andExpect(jsonPath("$.pastPlans[0].id").value(past))
+				.andExpect(jsonPath("$.pastPlans[0].recordedDays").value(2));
+	}
+
+	@Test
 	void 상세에서_없거나_실명_입력_전이거나_지웠거나_코치면_404다() throws Exception {
 		long nameRequired = user("COACHEE", "NAME_REQUIRED", null);
 		long deleted = user("COACHEE", "ACTIVE", "지움");
