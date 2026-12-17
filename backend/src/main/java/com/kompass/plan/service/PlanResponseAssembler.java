@@ -16,6 +16,8 @@ import com.kompass.plan.repository.PlanRejectionRepository;
 import com.kompass.plan.repository.PlanTaskRepository;
 import com.kompass.record.repository.DailyRecordRepository;
 import com.kompass.record.repository.DailyRecordRepository.RecordedDays;
+import com.kompass.review.domain.Review;
+import com.kompass.review.repository.CheerRepository;
 import com.kompass.review.repository.ReviewRepository;
 
 /** 계획 응답(Plan, PlanSummary)을 만드는 유일한 곳. 트랜잭션 안에서 부른다. */
@@ -30,20 +32,29 @@ public class PlanResponseAssembler {
 
 	private final ReviewRepository reviewRepository;
 
+	private final CheerRepository cheerRepository;
+
 	private final Clock clock;
 
 	PlanResponseAssembler(PlanTaskRepository planTaskRepository, PlanRejectionRepository planRejectionRepository,
-			DailyRecordRepository dailyRecordRepository, ReviewRepository reviewRepository, Clock clock) {
+			DailyRecordRepository dailyRecordRepository, ReviewRepository reviewRepository,
+			CheerRepository cheerRepository, Clock clock) {
 		this.planTaskRepository = planTaskRepository;
 		this.planRejectionRepository = planRejectionRepository;
 		this.dailyRecordRepository = dailyRecordRepository;
 		this.reviewRepository = reviewRepository;
+		this.cheerRepository = cheerRepository;
 		this.clock = clock;
 	}
 
 	public PlanResponse assemble(Plan plan) {
 		LocalDate today = LocalDate.now(clock);
 		PlanPhase phase = plan.phase(today);
+		Review review = reviewRepository.findByPlanIdAndDeletedAtIsNull(plan.getId()).orElse(null);
+		PlanResponse.Content cheer = review == null ? null
+				: cheerRepository.findByReviewIdAndDeletedAtIsNull(review.getId())
+						.map(found -> new PlanResponse.Content(found.getContent(), found.getCreatedAt()))
+						.orElse(null);
 		return new PlanResponse(plan.getId(), plan.getGoal(), plan.getDurationWeeks(), plan.getDurationWeeks() * 7,
 				phase, plan.getStartDate(), plan.getEndDate(), plan.dayNumber(today),
 				(int) dailyRecordRepository.countByPlanIdAndDeletedAtIsNull(plan.getId()),
@@ -54,11 +65,8 @@ public class PlanResponseAssembler {
 						.stream()
 						.map(rejection -> new PlanResponse.Rejection(rejection.getReason(), rejection.getCreatedAt()))
 						.toList(),
-				reviewRepository.findByPlanIdAndDeletedAtIsNull(plan.getId())
-						.map(review -> new PlanResponse.Content(review.getContent(), review.getCreatedAt()))
-						.orElse(null),
-				// TODO(5단계): 응원글을 붙인다
-				null, plan.getApprovedAt(), plan.getStoppedAt(), plan.getCreatedAt());
+				review == null ? null : new PlanResponse.Content(review.getContent(), review.getCreatedAt()),
+				cheer, plan.getApprovedAt(), plan.getStoppedAt(), plan.getCreatedAt());
 	}
 
 	/** 계획 여러 개의 요약. 기록한 날 수는 계획 수와 상관없이 쿼리 한 번으로 센다. 순서는 받은 대로다. */

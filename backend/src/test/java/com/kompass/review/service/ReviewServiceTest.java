@@ -1,6 +1,7 @@
 package com.kompass.review.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -27,10 +28,11 @@ import com.kompass.global.error.BusinessException;
 import com.kompass.global.error.ErrorCode;
 import com.kompass.plan.domain.PlanPhase;
 import com.kompass.plan.dto.PlanResponse;
+import com.kompass.review.dto.WriteCheerRequest;
 import com.kompass.review.dto.WriteReviewRequest;
 import com.kompass.support.IntegrationTest;
 
-/** 복기 쓰기를 서비스에서 시험한다. 오늘은 2026-11-24(한국)이고 계획은 2026-11-16에 끝났다. */
+/** 복기와 응원글 쓰기를 서비스에서 시험한다. 오늘은 2026-11-24(한국)이고 계획은 2026-11-16에 끝났다. */
 @IntegrationTest
 class ReviewServiceTest {
 
@@ -107,6 +109,59 @@ class ReviewServiceTest {
 			assertThat(created).isOne();
 		}
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM reviews", Integer.class)).isOne();
+	}
+
+	@Test
+	void 응원글을_저장하고_계획을_COMPLETED로_바꾼다() {
+		service.write(userId, planId, new WriteReviewRequest("복기"));
+
+		PlanResponse plan = service.cheer(planId, new WriteCheerRequest("응원"));
+
+		assertThat(plan.phase()).isEqualTo(PlanPhase.COMPLETED);
+		assertThat(plan.cheer())
+				.isEqualTo(new PlanResponse.Content("응원", OffsetDateTime.parse("2026-11-24T09:30:00.123456+09:00")));
+		assertThat(jdbc.queryForObject("SELECT status FROM plans", String.class)).isEqualTo("COMPLETED");
+		assertThat(jdbc.queryForObject(
+				"SELECT c.content FROM cheers c JOIN reviews r ON r.id = c.review_id WHERE r.plan_id = ?",
+				String.class, planId)).isEqualTo("응원");
+	}
+
+	@Test
+	void 복기_전에는_CHEER_NOT_AVAILABLE이다() {
+		assertThatThrownBy(() -> service.cheer(planId, new WriteCheerRequest("응원")))
+				.isInstanceOfSatisfying(BusinessException.class,
+						error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.CHEER_NOT_AVAILABLE));
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM cheers", Integer.class)).isZero();
+	}
+
+	@Test
+	void 동시에_내도_응원글은_하나이고_나머지는_CHEER_NOT_AVAILABLE이다() throws Exception {
+		service.write(userId, planId, new WriteReviewRequest("복기"));
+		int threads = 4;
+		CyclicBarrier barrier = new CyclicBarrier(threads);
+		List<Future<PlanResponse>> results = new ArrayList<>();
+		try (ExecutorService executor = Executors.newFixedThreadPool(threads)) {
+			for (int i = 0; i < threads; i++) {
+				String content = "동시 " + i;
+				results.add(executor.submit(() -> {
+					barrier.await(10, TimeUnit.SECONDS);
+					return service.cheer(planId, new WriteCheerRequest(content));
+				}));
+			}
+			int created = 0;
+			for (Future<PlanResponse> result : results) {
+				try {
+					result.get(30, TimeUnit.SECONDS);
+					created++;
+				}
+				catch (ExecutionException e) {
+					assertThat(e.getCause()).isInstanceOfSatisfying(BusinessException.class,
+							error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.CHEER_NOT_AVAILABLE));
+				}
+			}
+			assertThat(created).isOne();
+		}
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM cheers", Integer.class)).isOne();
 	}
 
 }

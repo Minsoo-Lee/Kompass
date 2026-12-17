@@ -102,6 +102,11 @@ public class Plan extends SoftDeleteEntity {
 		this.status = PlanStatus.REVIEWED;
 	}
 
+	/** 코치가 응원글을 남겼다. 계획이 완료된다. */
+	public void complete() {
+		this.status = PlanStatus.COMPLETED;
+	}
+
 	public PlanPhase phase(LocalDate today) {
 		return PlanPhase.of(status, startDate, endDate, today);
 	}

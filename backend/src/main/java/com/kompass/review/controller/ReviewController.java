@@ -12,10 +12,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.kompass.global.security.LoginUser;
 import com.kompass.plan.dto.PlanResponse;
+import com.kompass.review.dto.WriteCheerRequest;
 import com.kompass.review.dto.WriteReviewRequest;
 import com.kompass.review.service.ReviewService;
 
-/** 복기 API. 누가 부를 수 있는지는 SecurityConfig가 정한다. */
+/** 복기와 응원글 API. 누가 부를 수 있는지는 SecurityConfig가 정한다. */
 @RestController
 class ReviewController {
 
@@ -30,6 +31,12 @@ class ReviewController {
 	PlanResponse write(@AuthenticationPrincipal LoginUser user, @PathVariable Long planId,
 			@Valid @RequestBody WriteReviewRequest request) {
 		return reviewService.write(user.id(), planId, request);
+	}
+
+	@PostMapping("/api/coach/plans/{planId}/cheer")
+	@ResponseStatus(HttpStatus.CREATED)
+	PlanResponse cheer(@PathVariable Long planId, @Valid @RequestBody WriteCheerRequest request) {
+		return reviewService.cheer(planId, request);
 	}
 
 }

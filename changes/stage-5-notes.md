@@ -29,6 +29,28 @@
 ### 미룬 것
 
 - **코치 알림 N4:** 복기를 내면 코치에게 가는 알림은 6단계에서 붙인다. `ReviewService`에 TODO가 있다.
-- **응원글:** 계획 응답의 cheer는 아직 null이다. 5-2에서 채운다. (`{main}/plan/service/PlanResponseAssembler.java`)
+- **응원글:** 계획 응답의 cheer는 아직 null이다. 5-2에서 채운다. (`{main}/plan/service/PlanResponseAssembler.java`) → 5-2에서 채웠다
 - **복기 화면 글자 수 제한:** 복기 칸의 `maxLength` 2000은 5-4에서, 응원글 칸은 5-6에서 넣는다.
 - **검수 선택 항목:** 토큰 없이 복기를 낼 때 401을 보는 테스트는 넣지 않았다. 다른 API와 같은 보안 설정을 쓴다. (`{test}/review/ReviewApiTest.java`)
+
+## 5-2 (2026-12-17)
+
+### 정한 것
+
+문서와 다르게 만든 것: 없음
+
+문서에 없어 새로 정한 것:
+
+- **응원글 오류 문구:** 5-1과 같은 방식으로 나눴다. 빈 칸은 "응원글을 적어 주세요"(`@NotEmpty`), 초과는 "응원글은 2000자까지 쓸 수 있어요"(`@Size(max = 2000)`)다. 보이지 않는 글자는 `Texts.MULTILINE_VISIBLE_OR_EMOJI`로 막는다. 409 문구는 `ErrorCode`에 있던 "지금은 응원글을 쓸 수 없어요"를 쓴다. (`{main}/review/dto/WriteCheerRequest.java`)
+- **복기 행이 없을 때:** 계획이 응원 대기인데 복기 행이 없으면 409 `CHEER_NOT_AVAILABLE`로 답한다. 정상 흐름에서는 생기지 않아 테스트는 없다. (`{main}/review/service/ReviewService.java`)
+- **동시 제출:** 복기와 같이 계획 행을 잠근다. 동시에 내도 하나만 저장되고 나머지는 409다. 서비스 테스트로 확인했다. (`{test}/review/service/ReviewServiceTest.java`)
+- **파일 위치:** 응원글은 `review` 패키지에 두었다. architecture에서 이 패키지가 복기와 응원을 함께 맡기 때문이다. 주소는 `ReviewController`, 처리는 `ReviewService.cheer()`에 더하고, `Cheer`, `CheerRepository`, `WriteCheerRequest`만 새로 만들었다.
+- **계획 주인 검사:** 코치가 1명이라 하지 않는다. 지운 계획과 없는 계획만 404다.
+- **응답의 cheer:** `PlanResponseAssembler`가 복기를 한 번 조회해 review와 cheer를 함께 채운다. Plan을 돌려주는 곳은 모두 이 assembler를 거치므로 계획 상세에도 cheer가 나온다. (`{main}/plan/service/PlanResponseAssembler.java`)
+- **직접 확인 방식:** 터미널 명령은 스페이스바로 한 단계씩 넘기는 sh 스크립트로 준다 (민수 요청). 5-2 스크립트는 임시 폴더에 두었고 커밋하지 않는다.
+
+### 미룬 것
+
+- **피코칭자 알림 N3:** 응원글이 오면 피코칭자에게 가는 알림은 6단계에서 붙인다. `ReviewService`에 TODO가 있다.
+- **응원글 화면 글자 수 제한:** 응원글 칸의 `maxLength` 2000은 5-6에서 넣는다 (5-1 메모와 같음).
+- **검수 선택 항목:** 토큰 없이 응원글을 낼 때 401을 보는 테스트는 넣지 않았다. 5-1과 같은 이유다. (`{test}/review/CheerApiTest.java`)
